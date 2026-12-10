@@ -469,6 +469,12 @@ function configureTestAuthPopup(allow: boolean): void {
   writeFileSync(join(directory, 'settings.json'), JSON.stringify({ updates: { allowTestAuthPopupWindow: allow } }))
 }
 
+function configureWorkspaceRoot(workspaceRoot: string): void {
+  const directory = join(harness.app.getPath('userData'), 'desktop')
+  mkdirSync(directory, { recursive: true })
+  writeFileSync(join(directory, 'settings.json'), JSON.stringify({ workspaceRoot }))
+}
+
 function invoke(channel: string, origin = channel === DESKTOP_IPC.boot ? 'app' : 'shell', ...args: unknown[]): unknown {
   const handler = harness.handlers.get(channel)
   if (handler === undefined) throw new Error(`missing handler ${channel}`)
@@ -3179,6 +3185,22 @@ describe('desktop main startup', () => {
     expect(harness.hosts[0]!.start).toHaveBeenCalledExactlyOnceWith()
     expect(harness.windows).toHaveLength(1)
     expect(window.urls).toEqual(['dsh-app://app/'])
+  })
+
+  it('passes the persisted workspace root to the Host instead of the launch-time environment value', async () => {
+    const userData = harness.app.getPath('userData')
+    const selectedRoot = join(userData, 'selected-workspace')
+    mkdirSync(selectedRoot, { recursive: true })
+    configureWorkspaceRoot(selectedRoot)
+    vi.stubEnv('DSH_DESKTOP_WORKSPACE_ROOT', join(userData, 'launch-workspace'))
+    await import('../src/main.ts')
+    await harness.preparing.promise
+    harness.prepared.resolve()
+    await harness.hostStarted.promise
+    expect(harness.hosts).toHaveLength(1)
+    expect(harness.hosts[0]!.options.environment?.DSH_DESKTOP_WORKSPACE_ROOT).toBe(selectedRoot)
+    harness.hosts[0]!.ready.resolve()
+    await harness.navigated.promise
   })
 
   it('prepares an independent plugin profile for the unpackaged Host', async () => {

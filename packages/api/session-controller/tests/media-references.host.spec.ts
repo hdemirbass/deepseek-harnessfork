@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
-import { FsError, type FsTargetKey, type FsVersion } from '@deepseek-ai/dsh-fs'
+import { FsError, type FsTarget, type FsTargetKey, type FsVersion } from '@deepseek-ai/dsh-fs'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { LocalFileSystem } from '@deepseek-ai/dsh-fs-local'
 import { SessionMediaReferences } from '../src/media-references.ts'
@@ -28,7 +28,7 @@ describe('SessionMediaReferences /api/file', () => {
     await rm(root, { recursive: true, force: true })
   })
 
-  async function mount(maxBytes = DEFAULT_LIMIT) {
+  async function mount(maxBytes = DEFAULT_LIMIT, globalRoot?: string) {
     const ctx = new Context()
     contexts.push(ctx)
     let handler: ((request: Request) => Promise<Response>) | undefined
@@ -43,6 +43,23 @@ describe('SessionMediaReferences /api/file', () => {
     } as never)
     ctx.provide('attachments', { imageLimits: { maxImageBytes: maxBytes } } as never)
     await ctx.plugin(LocalFileSystem, { cwd: root }).await()
+    if (globalRoot !== undefined) {
+      const rootTarget = await ctx.fs.resolve(globalRoot)
+      const assertTargetWithinRoot = async (target: FsTarget, signal?: AbortSignal): Promise<FsTarget> => {
+        const fresh = await ctx.fs.resolve(ctx.fs.processPath(target), signal === undefined ? {} : { signal })
+        if (!ctx.fs.contains(rootTarget, fresh)) {
+          throw Object.assign(new Error('outside selected root'), { code: 'WORKING_DIRECTORY_OUTSIDE_ROOT' })
+        }
+        return fresh
+      }
+      ctx.provide('workingDirectory', {
+        accessRoot: globalRoot,
+        assertTargetWithinRoot,
+        async resolveWithinRoot(path: string, options: { cwd?: string; signal?: AbortSignal } = {}) {
+          return await assertTargetWithinRoot(await ctx.fs.resolve(path, options), options.signal)
+        },
+      } as never)
+    }
     await ctx.plugin(SessionMediaReferences).await()
     const raw = (url: string, init?: RequestInit) => {
       if (handler === undefined) throw new Error('route not registered')
@@ -205,6 +222,23 @@ describe('SessionMediaReferences /api/file', () => {
       const link = join(root, 'linked.png')
       await symlink(path, link)
       expect(await responseBytes(await route.call(link))).toEqual(PNG_BYTES)
+    } finally {
+      await rm(outside, { recursive: true, force: true })
+    }
+  })
+
+  it('applies the global workspace-root boundary to browser media paths and symlink targets', async () => {
+    const route = await mount(DEFAULT_LIMIT, root)
+    const inside = join(root, 'inside.png')
+    await writeFile(inside, PNG_BYTES)
+    const outside = await mkdtemp(join(tmpdir(), 'dsh-media-outside-root-'))
+    try {
+      const external = join(outside, 'outside.png')
+      await writeFile(external, PNG_BYTES)
+      await symlink(external, join(root, 'linked.png'))
+      expect(await responseBytes(await route.call(inside))).toEqual(PNG_BYTES)
+      expect((await route.call(external)).status).toBe(403)
+      expect((await route.call(join(root, 'linked.png'))).status).toBe(403)
     } finally {
       await rm(outside, { recursive: true, force: true })
     }
