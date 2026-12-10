@@ -1,6 +1,6 @@
 /** Shared shell settings storage; reads have no side effects and fields fail independently. */
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { dirname, isAbsolute, join } from 'node:path'
 import { withFileLock, writeFileAtomic } from '@deepseek-ai/dsh-atomic-write'
 import { z } from 'zod'
 
@@ -12,9 +12,12 @@ const preferencesSchema = z.object({
   channel: z.enum(['nightly', 'stable', 'develop']),
   channelUnlocked: z.boolean(),
 })
+const workspaceRootSchema = z.string().min(1).refine(value => isAbsolute(value) && !value.includes('\0'))
 const documentSchema = z.looseObject({
   version: z.literal(DESKTOP_SETTINGS_VERSION).optional(),
   updates: z.looseObject({}).optional(),
+  // Like update preferences, validate this independently so one bad field does not hide other settings.
+  workspaceRoot: z.unknown().optional(),
 })
 
 /** Known field values before consumers supply defaults for absent fields. */
@@ -25,8 +28,8 @@ export type DesktopSettingsDocument = z.infer<typeof documentSchema>
 export type DesktopSettingsProblem =
   | { kind: 'read' }
   | { kind: 'invalid'; reason: 'json' | 'structure' }
-  | { kind: 'invalid'; reason: 'field'; field: keyof DesktopUpdatePreferences }
-  | { kind: 'write'; operation: 'initialize' | 'save'; effect: 'unchanged' | 'unknown' | 'written' }
+  | { kind: 'invalid'; reason: 'field'; field: keyof DesktopUpdatePreferences | 'workspaceRoot' }
+  | { kind: 'write'; operation: 'initialize' | 'save' | 'workspace-root'; effect: 'unchanged' | 'unknown' | 'written' }
 
 /** A storage or validation failure; business consumers decide fallback or suspension. */
 export class DesktopSettingsFileError extends Error {
@@ -47,6 +50,7 @@ export type DesktopSettingsField<T> =
   | { kind: 'invalid'; error: DesktopSettingsFileError }
 
 type DesktopSettingsFields = { [K in keyof DesktopUpdatePreferences]: DesktopSettingsField<DesktopUpdatePreferences[K]> }
+  & { workspaceRoot: DesktopSettingsField<string> }
 
 /** File state and independent field results; a missing file is never implicitly created. */
 export type DesktopSettingsRead =
@@ -58,7 +62,7 @@ export type DesktopSettingsRead =
     fields: DesktopSettingsFields
   }
 
-function field<T>(schema: z.ZodType<T>, value: unknown, name: keyof DesktopUpdatePreferences, path: string): DesktopSettingsField<T> {
+function field<T>(schema: z.ZodType<T>, value: unknown, name: keyof DesktopUpdatePreferences | 'workspaceRoot', path: string): DesktopSettingsField<T> {
   if (value === undefined) return { kind: 'absent' }
   const result = schema.safeParse(value)
   return result.success ? { kind: 'valid', value: result.data }
@@ -69,6 +73,7 @@ function hasInvalidField(fields: DesktopSettingsFields): boolean {
   return fields.allowTestAuthPopupWindow.kind === 'invalid'
     || fields.channel.kind === 'invalid'
     || fields.channelUnlocked.kind === 'invalid'
+    || fields.workspaceRoot.kind === 'invalid'
 }
 
 function migrateLegacyDocument(document: DesktopSettingsDocument): DesktopSettingsDocument {
@@ -128,6 +133,7 @@ export class DesktopSettingsFile {
       channel: field(preferencesSchema.shape.channel, document.updates?.channel, 'channel', this.path),
       channelUnlocked: field(preferencesSchema.shape.channelUnlocked,
         document.updates?.channelUnlocked, 'channelUnlocked', this.path),
+      workspaceRoot: field(workspaceRootSchema, document.workspaceRoot, 'workspaceRoot', this.path),
     } }
   }
 
@@ -163,7 +169,18 @@ export class DesktopSettingsFile {
     if (result.kind === 'error') throw result.error
   }
 
-  private async mutate(request: { kind: 'initialize' } | { kind: 'save'; updates: Partial<DesktopUpdatePreferences> }): Promise<DesktopSettingsRead> {
+  /** Persist the canonical global model-filesystem root, preserving every other setting. */
+  async saveWorkspaceRoot(workspaceRoot: string): Promise<void> {
+    const parsed = workspaceRootSchema.safeParse(workspaceRoot)
+    if (!parsed.success) throw new DesktopSettingsFileError({ kind: 'invalid', reason: 'field', field: 'workspaceRoot' }, this.path)
+    const result = await this.mutate({ kind: 'workspace-root', workspaceRoot: parsed.data })
+    if (result.kind === 'error') throw result.error
+  }
+
+  private async mutate(
+    request: { kind: 'initialize' } | { kind: 'save'; updates: Partial<DesktopUpdatePreferences> }
+      | { kind: 'workspace-root'; workspaceRoot: string },
+  ): Promise<DesktopSettingsRead> {
     let effect: 'unchanged' | 'unknown' | 'written' = 'unchanged'
     try {
       await mkdir(dirname(this.path), { recursive: true, mode: 0o700 })
@@ -193,7 +210,9 @@ export class DesktopSettingsFile {
         }
         const previous = current.kind === 'ready' ? current.document : {}
         const document = previous.version === DESKTOP_SETTINGS_VERSION ? previous : migrateLegacyDocument(previous)
-        const next = { ...document, version: DESKTOP_SETTINGS_VERSION, updates: { ...document.updates, ...request.updates } }
+        const next = request.kind === 'save'
+          ? { ...document, version: DESKTOP_SETTINGS_VERSION, updates: { ...document.updates, ...request.updates } }
+          : { ...document, version: DESKTOP_SETTINGS_VERSION, workspaceRoot: request.workspaceRoot }
         const raw = `${JSON.stringify(next, null, 2)}\n`
         effect = 'unknown'
         await writeFileAtomic(this.path, raw, { mode: 0o600 })

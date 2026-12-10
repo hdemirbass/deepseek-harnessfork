@@ -7,7 +7,9 @@
  * WebServer admits requests before dispatch; these routes require an owner Peer.
  * The open route validates its body at the wire: an `application/json` media
  * type, a 64 KiB ceiling, string `app`/`path` fields, a resolved-available
- * catalog id, and an absolute path naming an existing directory.
+ * catalog id, and an absolute path naming an existing directory. When a
+ * global workspace root is active, the path is canonicalized and confined to
+ * that root before it is handed to the launcher.
  *
  * The catalog resolves lazily, once per plugin life, on the first request
  * that needs it, into one map of verified launchers: the apps route serves
@@ -20,8 +22,10 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { isAbsolute } from 'node:path'
 import { stat } from 'node:fs/promises'
 import type { Context } from '@deepseek-ai/cordis'
+import type { FsTarget } from '@deepseek-ai/dsh-fs'
 import type {} from '@deepseek-ai/dsh-host-webserver'
 import type {} from '@deepseek-ai/dsh-subprocess'
+import type {} from '@deepseek-ai/dsh-working-directory'
 import { launchedThroughSsh, launchEnvironmentOf } from '@deepseek-ai/dsh-launch-environment'
 import z from '@deepseek-ai/schemastery'
 import { OPEN_IN_APP_CATALOG, type OpenInAppApp } from './catalog.ts'
@@ -118,6 +122,21 @@ function parseOpenBody(text: string): { app: string; path: string } | null {
   if (typeof body !== 'object' || body === null) return null
   const { app, path } = body as { app?: unknown; path?: unknown }
   return typeof app === 'string' && typeof path === 'string' ? { app, path } : null
+}
+
+/** Turn the selected-root refusal into a small, path-free response. */
+function respondWorkspaceRootFailure(res: ServerResponse, error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false
+  const code = Reflect.get(error, 'code')
+  if (code === 'WORKING_DIRECTORY_OUTSIDE_ROOT') {
+    sendJson(res, 403, { code: 'outside-workspace', message: 'path is outside the selected workspace root' })
+    return true
+  }
+  if (code === 'WORKING_DIRECTORY_UNAVAILABLE') {
+    sendJson(res, 503, { code: 'workspace-unavailable', message: 'the selected workspace root is unavailable' })
+    return true
+  }
+  return false
 }
 
 /** Register owner-only apps, icon, and open routes. */
@@ -270,18 +289,40 @@ export function apply(ctx: Context, config: Config): void {
         sendJson(res, 400, { code: 'bad-request', message: 'path must be an absolute directory path' })
         return
       }
-      let directory: boolean
-      try {
-        directory = (await stat(parsed.path)).isDirectory()
-      } catch {
-        // Swallows ENOENT/EACCES: both mean there is no directory to open.
-        directory = false
+      let directory = false
+      let launchPath = parsed.path
+      const workingDirectory = ctx.get('workingDirectory')
+      if (workingDirectory?.accessRoot === undefined) {
+        // Preserve the pre-boundary behavior outside global-directory mode.
+        try {
+          directory = (await stat(parsed.path)).isDirectory()
+        } catch {
+          // Swallows ENOENT/EACCES: both mean there is no directory to open.
+        }
+      } else {
+        let target: FsTarget | undefined
+        try {
+          target = await workingDirectory.resolveWithinRoot(parsed.path)
+        } catch (error: unknown) {
+          if (respondWorkspaceRootFailure(res, error)) return
+          // Swallows ENOENT/EACCES and other path-resolution failures like the
+          // legacy stat branch: none establishes a directory to open.
+        }
+        if (target !== undefined) {
+          try {
+            const info = await ctx.fs.stat(target)
+            directory = info?.type === 'directory'
+            if (directory) launchPath = ctx.fs.processPath(target)
+          } catch {
+            // Swallows filesystem inspection failures as a missing directory.
+          }
+        }
       }
       if (!directory) {
         sendJson(res, 404, { code: 'not-found', message: `directory does not exist: ${parsed.path}` })
         return
       }
-      let outcome = await launchResolved(resolved, parsed.path, config.launchWatchMs, catalogInternals())
+      let outcome = await launchResolved(resolved, launchPath, config.launchWatchMs, catalogInternals())
       if (outcome === 'missing') {
         // The verified launcher is gone (uninstalled since resolution):
         // refresh this one entry and retry once with the fresh launcher.

@@ -1,14 +1,17 @@
-import { resolve } from 'node:path'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 import * as nativeCommand from '@deepseek-ai/dsh-native-command'
 import { Context } from '@deepseek-ai/cordis'
+import type { FsTarget } from '@deepseek-ai/dsh-fs'
 import FsLocal from '@deepseek-ai/dsh-fs-local'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { remoteErrorOf } from '@deepseek-ai/dsh-typert-protocol'
 import { DesktopFiles, type DesktopFileIntegrations } from '../src/desktop-files.ts'
 
-async function context(): Promise<Context> {
+async function context(cwd?: string): Promise<Context> {
   const ctx = new Context()
-  await ctx.plugin(FsLocal)
+  await ctx.plugin(FsLocal, cwd === undefined ? {} : { cwd })
   onTestFinished(() => ctx.fiber.dispose())
   return ctx
 }
@@ -222,6 +225,39 @@ it('uses the same path verification for handler queries and explicit application
   await expect(controller.open({ path: '/remote.mp3', application: applications[0]!.id }, signal)).rejects.toThrow('verified Host path')
   expect(fileApplications).toHaveBeenCalledOnce()
   expect(openFileApplication).toHaveBeenCalledOnce()
+})
+
+it('refuses native handoff for paths outside an active global workspace root', async () => {
+  const parent = await mkdtemp(join(tmpdir(), 'dsh-desktop-files-root-'))
+  onTestFinished(() => rm(parent, { recursive: true, force: true }))
+  const root = join(parent, 'workspace')
+  const outside = join(parent, 'outside')
+  await Promise.all([mkdir(root), mkdir(outside)])
+  const insidePath = join(root, 'inside.txt')
+  const outsidePath = join(outside, 'outside.txt')
+  await Promise.all([writeFile(insidePath, 'inside'), writeFile(outsidePath, 'outside')])
+  const ctx = await context(root)
+  const rootTarget = await ctx.fs.resolve(root)
+  ctx.provide('workingDirectory', {
+    accessRoot: root,
+    assertTargetWithinRoot: async (target: FsTarget, signal?: AbortSignal): Promise<FsTarget> => {
+      const fresh = await ctx.fs.resolve(ctx.fs.processPath(target), signal === undefined ? {} : { signal })
+      if (!ctx.fs.contains(rootTarget, fresh)) {
+        throw Object.assign(new Error('outside selected root'), { code: 'WORKING_DIRECTORY_OUTSIDE_ROOT' })
+      }
+      return fresh
+    },
+  } as never)
+  const openPath = vi.fn(async () => {})
+  const fileApplications = vi.fn(async () => [])
+  const controller = createDesktopFiles(ctx, { nativeOpen: true, openPath, fileApplications })
+  const signal = new AbortController().signal
+  await expect(controller.open({ path: outsidePath }, signal)).rejects.toMatchObject({ code: 'workspace-file/outside-workspace' })
+  await expect(controller.applications({ path: outsidePath }, signal)).rejects.toMatchObject({ code: 'workspace-file/outside-workspace' })
+  expect(openPath).not.toHaveBeenCalled()
+  expect(fileApplications).not.toHaveBeenCalled()
+  await expect(controller.open({ path: insidePath }, signal)).resolves.toEqual({ opened: true })
+  expect(openPath).toHaveBeenCalledOnce()
 })
 
 it('avoids desktop queries when unavailable and rejects an empty query path', async () => {

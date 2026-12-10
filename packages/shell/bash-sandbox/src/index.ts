@@ -57,7 +57,7 @@ export class SandboxBashExecutor extends LocalBashExecutor {
    * Unconfined processes have no entry.
    */
   private readonly processFacts = new Map<ShellProcess, {
-    mode: ConfinedSandboxMode
+    mode: SandboxMode
     enforcement: SandboxEnforcement
     denialSignatures: readonly string[]
     runnerFailureRules: readonly RunnerFailureRule[]
@@ -89,15 +89,22 @@ export class SandboxBashExecutor extends LocalBashExecutor {
   override async execute(spec: ShellExecSpec): Promise<ShellExecution> {
     const policy = spec.sandboxPolicy as SandboxExecutionPolicy
     const { mode } = policy
-    if (mode === 'danger-full-access') {
+    if (mode === 'danger-full-access' && policy.accessRoot === undefined) {
       return SandboxBashExecutor.decorateResult(
         await super.execute(spec),
         result => ({ ...result, sandbox: { mode, denied: false } }),
       )
     }
+    const confinementMode: ConfinedSandboxMode = mode === 'danger-full-access' ? 'workspace-write' : mode
+    const processPolicy = {
+      ...policy,
+      mode: confinementMode,
+      ...policy.accessRoot === undefined ? {} : { workspaceRoot: policy.accessRoot },
+      processCwd: spec.workdir,
+    }
     let confined: ConfinedArgv | undefined
     const ex = await this.executeArgv(spec, async (signal) => {
-      const prepared = await this.confine(spec.command, { ...policy, mode }, signal)
+      const prepared = await this.confine(spec.command, processPolicy, signal)
       signal.throwIfAborted()
       confined = prepared
       return prepared.argv

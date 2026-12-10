@@ -134,6 +134,14 @@ describe('workspaceFiles.list — gates', () => {
     expect(failure.code).toBe('workspace-file/outside-workspace')
   })
 
+  it('rejects a directory link that escapes an active global root', async () => {
+    await mkdir(join(outside, 'nested'))
+    await directoryLink(outside, join(workspace, 'escape'))
+    harness.globalRoot(workspace)
+    const failure = await failureOf(endpoint().list(harness.scope, 'escape/nested', signal()))
+    expect(failure.code).toBe('workspace-file/outside-workspace')
+  })
+
   it('rejects a traversal that climbs out of the workspace', async () => {
     const failure = await failureOf(endpoint().list(harness.scope, '..', signal()))
     expect(failure.code).toBe('workspace-file/outside-workspace')

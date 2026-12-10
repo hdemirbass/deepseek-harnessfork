@@ -96,7 +96,7 @@ async function resolveTarget(
   if (!isAbsolute(path)) {
     throw new ToolArgsError([`The path ${path} is not an absolute path, it should start with \`/\`. Maybe you meant /${path}?`])
   }
-  return ctx.fs.resolve(path, { signal })
+  return ctx.workingDirectory.resolveWithinRoot(path, { signal })
 }
 
 async function statExisting(
@@ -197,10 +197,11 @@ async function listDirectory(
       !candidate.name.startsWith('.')
       && candidate.name !== 'node_modules'
       && candidate.name !== '__pycache__')) {
+      const target = await ctx.workingDirectory.assertTargetWithinRoot(entry.target, exec.signal)
       const type = entry.type === 'directory' ? 'd' : entry.type === 'file' ? 'f' : '?'
-      rows.push(`${type}\t${entry.target.displayPath}`)
+      rows.push(`${type}\t${target.displayPath}`)
       if (entry.type === 'directory' && depth < 2) {
-        rows.push(...await visit(entry.target, depth + 1))
+        rows.push(...await visit(target, depth + 1))
       }
     }
     return rows

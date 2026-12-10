@@ -5,16 +5,16 @@
  * The plugin also mounts `desktopFiles`, which hands verified Host paths to
  * native desktop applications; `workspaceFiles` itself exposes no mutations.
  *
- * File reads follow the composed filesystem's read access, including paths
- * outside the workspace. The selected Session's workspace root supplies the
- * base for relative paths, with the header directory and then the sandbox
- * policy root as fallbacks, not a read-containment restriction. Directory
- * listings and directory watches are rooted at the workspace: the directory
- * resolves inside the root, or the path the filesystem backend resolved descends
- * from the root by child names, which admits a link in the workspace that
- * resolves outside it. Searches stay
- * inside the root and report workspace-relative paths. File-kind checks and
- * configured read caps apply to every preview.
+ * In per-Session mode, file reads and file watches follow the composed
+ * filesystem's read access, including paths outside the workspace. When the
+ * Host has an active global workspace root, every file and directory target is
+ * re-resolved through that boundary and canonical escapes are refused. The
+ * selected Session's workspace root supplies the base for relative paths, with
+ * the header directory and then the sandbox policy root as fallbacks. In
+ * per-Session mode, directory listings and directory watches also admit a
+ * path that descends from the workspace by child names through a link resolving
+ * outside it. Searches stay inside the root and report workspace-relative
+ * paths. File-kind checks and configured read caps apply to every preview.
  *
  * A page is cut from `streamText`, which decodes and rejects non-UTF-8 as it
  * goes, so the file is read only up to the first character past the page and
@@ -36,6 +36,7 @@ import type {} from '@deepseek-ai/dsh-working-directory'
 import { WorkspaceChangeFeed } from './changes.ts'
 import { DesktopFiles } from './desktop-files.ts'
 import { workspaceDescent } from './descent.ts'
+import { assertSelectedRoot } from './root-guard.ts'
 import { searchWorkspace, type SearchLimits } from './search.ts'
 import type {
   WorkspaceByteRange,
@@ -65,16 +66,17 @@ export interface WorkspaceFileScope {
   /** Session identity received on the wire. */
   readonly sessionId: SessionId
   /**
-   * Session workspace root: for a live Session the root the sandbox policy
-   * bounds it by; for a stored one its directory in the projection cache, else
-   * its header directory, else the deployment fallback.
+   * Path-resolution root: the selected global root when one is active; otherwise
+   * a live Session's sandbox-policy root, a stored Session's cached directory,
+   * its header directory, or the deployment fallback.
    */
   readonly workspaceRoot: string
 }
 
 /**
  * Resolve the workspace root a Session's file views and directory listings
- * use, without loading its event body or activating an Agent.
+ * use, preferring the Host-wide selected root when active, without loading its
+ * event body or activating an Agent.
  * @param ctx - Host context carrying the Session store and the sandbox policy, and optionally persistence
  *   and the projection cache.
  * @param sessionId - Session identity received on the wire.
@@ -84,12 +86,15 @@ export interface WorkspaceFileScope {
 async function workspaceFileScopeOf(
   ctx: Context, sessionId: SessionId, signal?: AbortSignal,
 ): Promise<WorkspaceFileScope | undefined> {
+  const globalRoot = ctx.get('workingDirectory')?.accessRoot
   const live = ctx.get('sessions')?.get(sessionId)
-  if (live !== undefined) return { sessionId, workspaceRoot: ctx.sandboxPolicy.resolve({ session: live }).workspaceRoot }
+  if (live !== undefined) {
+    return { sessionId, workspaceRoot: globalRoot ?? ctx.sandboxPolicy.resolve({ session: live }).workspaceRoot }
+  }
   const stored = await ctx.get('sessionPersistence')?.stat(sessionId, signal === undefined ? undefined : { signal })
   if (stored === undefined) return undefined
   const cached = ctx.get('sessionProjectionCache')?.cachedSnapshot(stored.header, ['workingDirectory'])?.values.workingDirectory
-  return { sessionId, workspaceRoot: cached ?? stored.header.cwd ?? ctx.sandboxPolicy.workspaceRoot }
+  return { sessionId, workspaceRoot: globalRoot ?? cached ?? stored.header.cwd ?? ctx.sandboxPolicy.workspaceRoot }
 }
 
 declare module '@deepseek-ai/dsh-typert-protocol' {
@@ -259,7 +264,8 @@ export class WorkspaceFiles extends TypertRemoteService {
 
   /**
    * Resolve the scope other Host services use to open the same `session/<id>/<path>` addresses:
-   * a live Session's sandbox workspace root, else a stored Session's cached directory, else its header directory.
+   * the active global root, else a live Session's sandbox workspace root, else a stored Session's cached
+   * directory or header directory.
    * @param sessionId - Session identity received on the wire.
    * @param signal - cancellation for the persistence read of a stored Session.
    * @returns the scope, or undefined when no live or stored Session has that identity.
@@ -271,7 +277,7 @@ export class WorkspaceFiles extends TypertRemoteService {
   /**
    * Read one page of lines from a UTF-8 file readable by the filesystem backend.
    * @param workspaceFileScope - header-derived workspace root for the Session identity on the wire.
-   * @param path - absolute path or path relative to the workspace root; files outside it are allowed.
+   * @param path - absolute path or path relative to the workspace root; outside paths are allowed only when no global root is active.
    * @param range - the line window; omitted fields take the page defaults.
    * @param signal - caller cancellation.
    * @returns the page, the file's version at the stat before it, and whether it reaches the last line.
@@ -295,7 +301,7 @@ export class WorkspaceFiles extends TypertRemoteService {
   /**
    * Read a complete regular file or one byte range without text decoding.
    * @param workspaceFileScope - header-derived workspace root for the Session identity on the wire.
-   * @param path - target path, absolute or workspace-relative; relative to the base file's directory when provided.
+   * @param path - target path, absolute or workspace-relative; outside paths are allowed only when no global root is active, and relative to the base file's directory when provided.
    * @param options - optional base file and range; without a range the complete-file cap applies.
    * @param signal - caller cancellation.
    * @returns native bytes with the file's version and size at the preceding stat, byte offset, and EOF marker.
@@ -329,7 +335,7 @@ export class WorkspaceFiles extends TypertRemoteService {
   /**
    * Report one regular file's identity, version, and size without its content.
    * @param workspaceFileScope - header-derived workspace root for the Session identity on the wire.
-   * @param path - absolute path or path relative to the workspace root; files outside it are allowed.
+   * @param path - absolute path or path relative to the workspace root; outside paths are allowed only when no global root is active.
    * @param signal - caller cancellation.
    * @returns the file's absolute path, current version, and byte size.
    */
@@ -340,10 +346,10 @@ export class WorkspaceFiles extends TypertRemoteService {
   }
 
   /**
-   * List the direct children of one directory of the Session's workspace: one
-   * that resolves inside the workspace root, or one whose path, as the backend
-   * spells it before following links, descends from the root by child names
-   * through a link that resolves outside it.
+   * List the direct children of one directory of the Session's workspace. In
+   * per-Session mode, a directory may resolve inside the root or descend from
+   * it by child names through an outside-resolving link; an active global root
+   * requires canonical containment and refuses that escape.
    * @param workspaceFileScope - header-derived workspace root for the Session identity on the wire.
    * @param path - workspace path, absolute or relative to the workspace root.
    * @param signal - caller cancellation.
@@ -425,7 +431,8 @@ export class WorkspaceFiles extends TypertRemoteService {
 
   /**
    * Watch one file or a directory's direct entries in the Session's filesystem.
-   * Files use the backend's read authority; a directory passes the same workspace check as `list`.
+   * In per-Session mode, files use backend read authority and directories pass
+   * the same workspace check as `list`; an active global root requires canonical containment for both.
    * @param workspaceFileScope - header-derived workspace root for the Session identity on the wire.
    * @param path - target path; the Host determines its type and applies the workspace check to a directory.
    * @param signal - generation cancellation.
@@ -477,7 +484,8 @@ export class WorkspaceFiles extends TypertRemoteService {
   }
   /**
    * Inspect the requested path itself before resolution follows its final
-   * component. `list` applies the workspace check separately.
+   * component. An active global root is checked before lstat can expose outside
+   * metadata; `list` applies its workspace-relative naming check separately.
    */
   private async inspect(
     workspaceFileScope: WorkspaceFileScope,
@@ -487,7 +495,12 @@ export class WorkspaceFiles extends TypertRemoteService {
     if (path.length === 0) throw new RemoteError('gateway/bad-request', 'path is required', {})
     const { workspaceRoot } = workspaceFileScope
     const root = await this.ctx.fs.resolve(workspaceRoot, { signal })
-    // Gate on the path itself before anything follows it.
+    // Enforce the selected global root before lstat can expose outside metadata.
+    if (this.ctx.get('workingDirectory')?.accessRoot !== undefined) {
+      const target = await this.ctx.fs.resolve(path, { cwd: workspaceRoot, signal })
+      await assertSelectedRoot(this.ctx, target, path, signal)
+    }
+    // Gate on the path itself before anything follows its final component.
     const entry = await this.ctx.fs.lstat(path, { cwd: workspaceRoot }, signal)
     if (entry === undefined) {
       throw new RemoteError('workspace-file/not-found', `no entry at "${path}"`, { path })
@@ -505,7 +518,8 @@ export class WorkspaceFiles extends TypertRemoteService {
   private async confine(
     root: FsTarget, workspaceRoot: string, path: string, signal: AbortSignal,
   ): Promise<{ target: FsTarget; workspacePath: string }> {
-    const target = await this.ctx.fs.resolve(path, { cwd: workspaceRoot, signal })
+    const resolved = await this.ctx.fs.resolve(path, { cwd: workspaceRoot, signal })
+    const target = await assertSelectedRoot(this.ctx, resolved, path, signal)
     if (this.ctx.fs.contains(root, target)) {
       return { target, workspacePath: workspacePathOf(this.ctx.fs.fileUrl(root), this.ctx.fs.fileUrl(target)) }
     }
@@ -530,7 +544,8 @@ export class WorkspaceFiles extends TypertRemoteService {
     if (entry.type !== 'file') {
       throw new RemoteError('workspace-file/not-regular-file', `"${path}" is a ${entry.type}`, { path, kind: entry.type })
     }
-    const target = await this.ctx.fs.resolve(path, { cwd: workspaceRoot, signal })
+    const resolved = await this.ctx.fs.resolve(path, { cwd: workspaceRoot, signal })
+    const target = await assertSelectedRoot(this.ctx, resolved, path, signal)
     const info = await this.ctx.fs.stat(target, signal)
     if (info === undefined) {
       throw new RemoteError('workspace-file/not-found', `no entry at "${path}"`, { path })

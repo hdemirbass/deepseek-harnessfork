@@ -2,8 +2,9 @@
 import { createHash } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-api-workspace-files'
-import type {} from '@deepseek-ai/dsh-fs'
+import type { FsTarget } from '@deepseek-ai/dsh-fs'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import type {} from '@deepseek-ai/dsh-working-directory'
 import { parseFileAddress } from '@deepseek-ai/dsh-util-workspace-path'
 
 /** Private Host-to-main answer; never exposed to renderer JavaScript. */
@@ -32,28 +33,36 @@ export async function localDragResource(ctx: Context, address: string, cancellat
   const scope = await workspaceFiles.scopeOf(resource.sessionId as SessionId, signal)
   if (scope === undefined) throw new Error('File drag Session unavailable')
   const cwd = scope.workspaceRoot
+  const directories = ctx.get('workingDirectory')
+  let target: FsTarget | undefined
+  if (directories?.accessRoot !== undefined) {
+    target = await directories.resolveWithinRoot(resource.path, { cwd, signal })
+  }
   const entry = await fs.lstat(resource.path, { cwd }, signal)
   if (entry?.type !== 'file') return null
-  const target = await fs.resolve(resource.path, { cwd, signal })
-  const path = fs.processPath(target)
+  if (target === undefined) target = await fs.resolve(resource.path, { cwd, signal })
+  const authorized = directories?.accessRoot === undefined
+    ? target
+    : await directories.assertTargetWithinRoot(target, signal)
+  const path = fs.processPath(authorized)
   const mapped = fs.processPathFromHostPath(path)
   if (mapped === undefined) return null
   const roundTrip = await fs.resolve(mapped, { signal })
-  if (roundTrip.targetKey !== target.targetKey) return null
-  const info = await fs.stat(target, signal)
+  if (roundTrip.targetKey !== authorized.targetKey) return null
+  const info = await fs.stat(authorized, signal)
   if (info?.type !== 'file' || info.size === undefined) return null
   const hash = createHash('sha256')
   let size = 0
   while (size < info.size) {
     signal.throwIfAborted()
-    const data = await fs.readByteRange(target, { offset: size, length: Math.min(64 * 1024, info.size - size) }, signal)
+    const data = await fs.readByteRange(authorized, { offset: size, length: Math.min(64 * 1024, info.size - size) }, signal)
     if (data.length === 0) return null
     hash.update(data)
     size += data.length
   }
   // Even empty files require a read authorization check.
-  if (size === 0) await fs.readByteRange(target, { offset: 0, length: 1 }, signal)
-  const after = await fs.stat(target, signal)
+  if (size === 0) await fs.readByteRange(authorized, { offset: 0, length: 1 }, signal)
+  const after = await fs.stat(authorized, signal)
   signal.throwIfAborted()
   if (after?.version !== info.version || after.size !== size) return null
   return { path, size, sha256: hash.digest('hex') }

@@ -34,6 +34,28 @@ export interface DesktopUpdateBridge {
   subscribe(listener: (state: DesktopUpdatePresentation) => void): () => void
 }
 
+/** Current application-wide local model-filesystem root and mutation status. */
+export interface DesktopWorkspaceRootState {
+  readonly path: string
+  readonly changing: boolean
+  readonly error?: 'settings' | 'directory' | 'host' | 'save' | 'uncertain'
+}
+
+/** Result of choosing a new global model-filesystem root. */
+export type DesktopWorkspaceRootChangeResult =
+  | { readonly kind: 'applied' | 'unchanged' | 'cancelled'; readonly state: DesktopWorkspaceRootState }
+  | { readonly kind: 'failed'; readonly state: DesktopWorkspaceRootState; readonly reason: 'directory' | 'host' | 'save' | 'uncertain' }
+
+/** Isolated Desktop API for the native global-directory picker. */
+export interface DesktopWorkspaceRootBridge {
+  /** @returns The latest shell-owned root state. */
+  get(): Promise<DesktopWorkspaceRootState>
+  /** @returns The result of choosing and immediately applying a directory. */
+  pick(): Promise<DesktopWorkspaceRootChangeResult>
+  /** @param listener - receives changes made from any Desktop window. @returns subscription cleanup. */
+  subscribe(listener: (state: DesktopWorkspaceRootState) => void): () => void
+}
+
 /** Shared carrier status for the account row and collapsed sidebar badge. */
 export interface DesktopUpdateView {
   readonly presentation?: DesktopUpdatePresentation

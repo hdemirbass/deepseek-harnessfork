@@ -33,6 +33,7 @@ import type { Session } from '@deepseek-ai/dsh-session'
 import type { ProjectionHandle } from '@deepseek-ai/dsh-session-projection'
 import type {} from '@deepseek-ai/dsh-system-prompt'
 import type {} from '@deepseek-ai/dsh-working-directory'
+import type {} from '@deepseek-ai/dsh-tools'
 
 export { SANDBOX_MODES, setSandboxMode } from './session-mode.ts'
 
@@ -65,13 +66,18 @@ function renderPolicyContext(policy: SandboxExecutionPolicy): string {
       return 'Current DSH file policy: read-only. Any available operation enforced by the DSH file sandbox cannot modify files in the standing mode. Do not refuse a required modification from this policy alone: try an available tool normally and follow any denial and escalation guidance it returns.'
     case 'workspace-write': {
       const additional = policy.additionalWritableRoots
-      const extra = additional === undefined
+      const extra = additional === undefined || policy.accessRoot !== undefined
         ? ''
         : ` Additional writable directories: ${JSON.stringify(additional)}. On Windows, these additional grants apply to file tools only, not sandboxed processes.`
-      return `Current DSH file policy: workspace-write. Any available operation enforced by the DSH file sandbox may modify files under the session workspace: ${JSON.stringify(policy.workspaceRoot)}.${extra} Some platform temporary areas may also be writable.`
+      const boundary = policy.accessRoot === undefined
+        ? ''
+        : ` Every model filesystem operation remains inside the selected application directory: ${JSON.stringify(policy.accessRoot)}.`
+      return `Current DSH file policy: workspace-write. Any available operation enforced by the DSH file sandbox may modify files under the session workspace: ${JSON.stringify(policy.workspaceRoot)}.${extra} Some platform temporary areas may also be writable.${boundary}`
     }
     case 'danger-full-access':
-      return 'Current DSH file policy: danger-full-access. The DSH file sandbox does not restrict file modifications by available operations.'
+      return policy.accessRoot === undefined
+        ? 'Current DSH file policy: danger-full-access. The DSH file sandbox does not restrict file modifications by available operations.'
+        : `Current DSH file policy: danger-full-access. File-effect restrictions are removed, but every model filesystem operation remains inside the selected application directory: ${JSON.stringify(policy.accessRoot)}.`
     /* v8 ignore next 4 -- SandboxMode is a typed same-process closed union; this branch is only the static exhaustiveness guard. */
     default: {
       const mode: never = policy.mode
@@ -181,6 +187,13 @@ export class SandboxPolicyService extends Service {
       apply: (state, event) => (event.type === 'sandbox/mode' ? event.data.mode : state),
     })
 
+    // A remote execution environment has a different filesystem root; never silently map a local global root onto it.
+    ctx.inject(['tools'], (scope: Context) => {
+      scope.effect(() => scope.tools.guard(execution => this.ctx.get('workingDirectory')?.accessRoot !== undefined && execution.environment !== undefined
+        ? 'This call targets a remote filesystem, which cannot enforce the selected global directory. Switch to the local environment.'
+        : undefined), 'sandboxPolicy.globalAccessBoundary')
+    })
+
     ctx.inject(['systemPrompt'], (scope: Context) => {
       scope.systemPrompt.context({
         name: 'sandbox:policy',
@@ -215,9 +228,11 @@ export class SandboxPolicyService extends Service {
     const additionalWritableRoots = registrations === undefined
       ? this.additionalWritableRoots
       : resolveAdditionalWritableRoots([...(this.additionalWritableRoots ?? []), ...registrations.values()])
+    const accessRoot = this.ctx.get('workingDirectory')?.accessRoot
     return {
       mode: request.mode ?? (session === undefined ? undefined : this.overrideOf(session)) ?? this.defaultMode,
       workspaceRoot: this.sessionWorkspaceRoot(session),
+      ...accessRoot === undefined ? {} : { accessRoot },
       ...additionalWritableRoots === undefined ? {} : { additionalWritableRoots },
       ...session === undefined ? {} : { sessionId: session.id },
     }
@@ -228,8 +243,11 @@ export class SandboxPolicyService extends Service {
    * that service its header directory, else the configured root.
    */
   private sessionWorkspaceRoot(session: Session | undefined): string {
+    const workingDirectory = this.ctx.get('workingDirectory')
+    const accessRoot = workingDirectory?.accessRoot
+    if (accessRoot !== undefined) return accessRoot
     if (session === undefined) return this.workspaceRoot
-    const cwd = this.ctx.get('workingDirectory')?.get(session) ?? session.header.cwd
+    const cwd = workingDirectory?.get(session) ?? session.header.cwd
     if (cwd === undefined) return this.workspaceRoot
     if (!isExecutionWorldPath(cwd)) {
       throw new SandboxInvalidRootError(cwd, 'the Session working directory must be an absolute execution-world path without NUL bytes', 'sandbox workspace root')

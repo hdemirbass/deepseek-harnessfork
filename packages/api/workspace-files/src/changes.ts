@@ -9,6 +9,7 @@ import { Deque } from '@deepseek-ai/dsh-deque'
 import { RemoteError } from '@deepseek-ai/dsh-typert-protocol'
 import type { FsObservation, FsTarget } from '@deepseek-ai/dsh-fs'
 import { workspaceDescent } from './descent.ts'
+import { assertSelectedRoot } from './root-guard.ts'
 import type { WorkspaceFileWatchFrame } from './types.ts'
 
 /** One target invalidation, optionally carrying its instrumented observation. */
@@ -60,12 +61,17 @@ export class WorkspaceChangeFeed {
         throw error
       })
       if (root === undefined || aborted() || follower.isClosed) return
-      const target = await this.ctx.fs.resolve(path, { cwd: workspaceRoot, signal }).catch((error: unknown) => {
+      const resolvedTarget = await this.ctx.fs.resolve(path, { cwd: workspaceRoot, signal }).catch((error: unknown) => {
         if (aborted()) return undefined
         throw error
       })
-      if (target === undefined || aborted()) return
+      if (resolvedTarget === undefined || aborted()) return
       const stat = async () => {
+        const target = await assertSelectedRoot(this.ctx, resolvedTarget, path, signal).catch((error: unknown) => {
+          if (aborted()) return undefined
+          throw error
+        })
+        if (target === undefined || aborted()) return undefined
         const info = await this.ctx.fs.stat(target, signal).catch((error: unknown) => {
           if (aborted()) return undefined
           throw error
@@ -73,10 +79,11 @@ export class WorkspaceChangeFeed {
         if (info?.type === 'directory' && !this.ctx.fs.contains(root, target) && workspaceDescent(root.displayPath, target.displayPath) === undefined) {
           throw new RemoteError('workspace-file/outside-workspace', 'Directory is outside the workspace', { path })
         }
-        return info
+        return { target, info }
       }
-      await stat()
-      if (aborted()) return
+      const initial = await stat()
+      if (initial === undefined || aborted()) return
+      const target = initial.target
       try {
         unwatch = await this.ctx.fs.watch(target, (error) => {
           if (error !== undefined) follower.fail(error)
@@ -94,13 +101,13 @@ export class WorkspaceChangeFeed {
       yield { kind: 'ready' }
       for await (const [observed] of follower.read()) {
         if (observed.targetKey !== target.targetKey) continue
-        const info = await stat()
-        if (aborted()) return
-        const absolutePath = this.ctx.fs.processPath(target)
+        const current = await stat()
+        if (current === undefined || aborted()) return
+        const absolutePath = this.ctx.fs.processPath(current.target)
         yield {
           kind: 'change',
-          change: info !== undefined
-            ? { absolutePath, version: info.version }
+          change: current.info !== undefined
+            ? { absolutePath, version: current.info.version }
             : { absolutePath, absent: true },
         }
       }

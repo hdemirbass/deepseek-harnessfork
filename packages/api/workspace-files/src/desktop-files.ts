@@ -6,6 +6,8 @@ import type {} from '@deepseek-ai/dsh-fs'
 import { canOpenNativePath, nativeFileManager, nativeFileApplications, openNativeFileApplication, openNativeAssociatedPath, revealNativePath } from '@deepseek-ai/dsh-native-command'
 import type { NativeFileApplication } from '@deepseek-ai/dsh-native-command/types'
 import { Remote, RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
+import type {} from '@deepseek-ai/dsh-working-directory'
+import { assertSelectedRoot } from './root-guard.ts'
 import type { DesktopFileOpenRequest, DesktopFileOpenValue } from './types.ts'
 
 declare module '@deepseek-ai/cordis' {
@@ -130,9 +132,12 @@ export class DesktopFiles extends TypertRemoteService {
     const hostPath = resolve(path)
     const { fs } = this.ctx
     const mapped = fs.processPathFromHostPath(hostPath)
-    if (mapped === undefined || fs.processPath(await fs.resolve(mapped, { signal })) !== hostPath) {
+    if (mapped === undefined) throw new RemoteError('gateway/bad-request', 'Path has no verified Host path', {})
+    const target = await fs.resolve(mapped, { signal })
+    if (fs.processPath(target) !== hostPath) {
       throw new RemoteError('gateway/bad-request', 'Path has no verified Host path', {})
     }
+    await assertSelectedRoot(this.ctx, target, hostPath, signal)
     signal.throwIfAborted()
     return hostPath
   }
