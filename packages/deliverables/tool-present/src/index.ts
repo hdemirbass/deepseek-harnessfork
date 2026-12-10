@@ -85,9 +85,10 @@ export function apply(ctx: Context, config: Config): void {
       const files: PresentedFile[] = []
       for (const file of args.files) {
         if (file.path.trim().length === 0) throw new ToolArgsError(['present requires a non-empty file path'])
+        await ctx.workingDirectory.resolveWithinRoot(file.path, options)
         const entry = await ctx.fs.lstat(file.path, { cwd }, exec.signal)
         if (entry !== undefined && entry.type !== 'file') throw new FsError(`Cannot present ${file.path}: not a regular file`, 'FS_NOT_REGULAR_FILE')
-        const target = await ctx.fs.resolve(file.path, options)
+        const target = await ctx.workingDirectory.resolveWithinRoot(file.path, options)
         const info = await ctx.fs.stat(target, exec.signal)
         if (info === undefined) throw new FsError(`Cannot present ${file.path}: file not found. Check the path, create the file if needed, and retry.`, 'FS_NOT_FOUND')
         if (info.type !== 'file') throw new FsError(`Cannot present ${file.path}: not a regular file`, 'FS_NOT_REGULAR_FILE')

@@ -53,6 +53,19 @@ export interface SandboxExecutionPolicy {
   /** Absolute root directory `workspace-write` may write under. */
   workspaceRoot: string
   /**
+   * Absolute directory that every model filesystem path must remain inside, independent of mode or escalation.
+   * When present, `danger-full-access` is still confined to this directory and backends that cannot enforce read
+   * containment must refuse the process.
+   */
+  accessRoot?: string
+  /**
+   * Process working directory, used by rootfs-style backends to place the command inside its isolated filesystem.
+   * It must resolve inside `accessRoot` when that boundary is present.
+   */
+  processCwd?: string
+  /** Absolute executable directory made readable by rootfs-style backends when the caller supplies an external binary. */
+  processExecutable?: string
+  /**
    * Extra physical absolute directories `workspace-write` may also write under.
    * Absence means none. The enforcing host rejects missing, non-directory, and
    * symlinked entries on each call. Remote paths are checked on the remote host.

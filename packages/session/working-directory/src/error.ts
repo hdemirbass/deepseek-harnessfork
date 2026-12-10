@@ -6,12 +6,14 @@ import { HarnessError } from '@deepseek-ai/dsh-error'
  * Every {@link WorkingDirectoryError} code:
  * - `WORKING_DIRECTORY_INVALID` — a requested directory is empty or otherwise malformed.
  * - `WORKING_DIRECTORY_NOT_FOUND` — the requested directory does not exist or is not a directory; the caller picks another path.
- * - `WORKING_DIRECTORY_UNAVAILABLE` — neither the current directory nor the original project exists, or the owning service was disposed.
+ * - `WORKING_DIRECTORY_UNAVAILABLE` — neither the current directory nor the original project exists, the selected global directory is unavailable, or the owning service was disposed.
+ * - `WORKING_DIRECTORY_OUTSIDE_ROOT` — a model-supplied path resolves outside the selected global directory.
  */
 export const WORKING_DIRECTORY_ERROR_CODES = [
   'WORKING_DIRECTORY_INVALID',
   'WORKING_DIRECTORY_NOT_FOUND',
   'WORKING_DIRECTORY_UNAVAILABLE',
+  'WORKING_DIRECTORY_OUTSIDE_ROOT',
 ] as const
 
 /** One code from {@link WORKING_DIRECTORY_ERROR_CODES}. */

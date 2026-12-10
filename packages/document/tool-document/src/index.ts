@@ -268,7 +268,7 @@ async function prepareInput(ctx: Context, exec: ToolExecution, operation: Office
 async function readableInput(
   ctx: Context, path: string, options: { cwd: string; signal: AbortSignal },
 ): Promise<{ target: FsTarget; info: FsInfo }> {
-  const target = await ctx.fs.resolve(path, options)
+  const target = await ctx.workingDirectory.resolveWithinRoot(path, options)
   const info = await ctx.fs.stat(target, options.signal)
   if (info === undefined) throw new FsError(`cannot read "${target.displayPath}": not found`, 'FS_NOT_FOUND')
   if (info.type !== 'file') throw new FsError(`cannot read "${target.displayPath}": not a regular file`, 'FS_NOT_REGULAR_FILE')
