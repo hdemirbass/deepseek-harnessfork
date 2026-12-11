@@ -50,7 +50,12 @@ function mount(active = 'en') {
     ...responsiveHooks(), ...themeHooks(),
     useStore: bindSnapshotSelector(store),
     actions: store.actions,
-    t: (key: string) => key === 'language.title' ? 'Language' : key,
+    t: (key: string) => ({
+      'language.title': 'Language',
+      'language.product': 'Product language',
+      'language.english': 'English',
+      'language.turkish': 'Türkçe',
+    })[key as 'language.title' | 'language.product' | 'language.english' | 'language.turkish'] ?? key,
     setLocale,
   }
   render(<LanguageRow {...props} />)
@@ -61,13 +66,13 @@ describe('LanguageRow', () => {
   it('shows the title and the active locale label on the selector pill', () => {
     mount('en')
     expect(screen.getByText('Language')).toBeDefined()
-    const trigger = screen.getByRole('button', { name: /English/ })
+    const trigger = screen.getByRole('button', { name: 'English', expanded: false })
     expect(trigger.getAttribute('aria-expanded')).toBe('false')
   })
 
   it('opens the menu, selects a locale, and closes', () => {
     const b = mount('en')
-    const trigger = screen.getByRole('button', { name: /English/ })
+    const trigger = screen.getByRole('button', { name: 'English', expanded: false })
     fireEvent.click(trigger)
     expect(trigger.getAttribute('aria-expanded')).toBe('true')
     fireEvent.click(screen.getByRole('menuitem', { name: '中文' }))
@@ -78,18 +83,26 @@ describe('LanguageRow', () => {
 
   it('closes on outside pointerdown without selecting', () => {
     const b = mount('en')
-    fireEvent.click(screen.getByRole('button', { name: /English/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'English', expanded: false }))
     expect(screen.getByRole('menuitem', { name: '中文' })).toBeDefined()
     fireEvent.pointerDown(document.body)
     expect(screen.queryByRole('menuitem', { name: '中文' })).toBeNull()
     expect(b.setLocale).not.toHaveBeenCalled()
   })
 
+  it('offers one-click English and Turkish selection', () => {
+    const b = mount('tr')
+    expect(screen.getByRole('group', { name: 'Product language' })).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Türkçe' }).getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(screen.getByRole('button', { name: 'English' }))
+    expect(b.setLocale).toHaveBeenCalledWith('en')
+  })
+
   it('follows store changes; an unknown active id falls back to the id itself', () => {
     const b = mount('en')
     act(() => { b.store.actions.sync('zh', OPTIONS, 1) })
-    expect(screen.getByRole('button', { name: /中文/ })).toBeDefined()
+    expect(screen.getByRole('button', { name: /中文/, expanded: false })).toBeDefined()
     act(() => { b.store.actions.sync('fr', OPTIONS, 2) })
-    expect(screen.getByRole('button', { name: /fr/ })).toBeDefined()
+    expect(screen.getByRole('button', { name: /fr/, expanded: false })).toBeDefined()
   })
 })

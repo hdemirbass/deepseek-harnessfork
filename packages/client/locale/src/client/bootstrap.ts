@@ -14,6 +14,8 @@ export interface LocaleBridge {
   read(): Promise<unknown>
   /** Publish the resolved Client locale without writing another preference. @param locale - active registered locale id. */
   onChange(locale: string): void
+  /** Subscribe to shell-owned language selections; returns an unsubscribe callback when available. */
+  subscribe?(listener: (locale: string) => void): () => void
 }
 
 /**

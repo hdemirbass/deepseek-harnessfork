@@ -140,16 +140,20 @@ export class DesktopSettingsFile {
   /**
    * Explicit startup initialization: creates version 1 defaults when missing and migrates valid
    * unversioned documents to version 1 by resetting legacy nightly preferences to stable.
-   * Invalid documents or files with invalid fields are never rewritten.
+   * A first-launch document also records the caller's default Study Workspace root so the
+   * selection is durable from the very first session. Invalid documents or files with invalid
+   * fields are never rewritten.
+   * @param workspaceRoot - Absolute default root recorded only when the file is first created.
    * @returns Current file state after creation or migration, or a structured failure.
    */
-  async initialize(): Promise<DesktopSettingsRead> {
+  async initialize(workspaceRoot?: string): Promise<DesktopSettingsRead> {
     const current = await this.read()
     if (current.kind === 'error') return current
     if (current.kind === 'ready' && (current.document.version === DESKTOP_SETTINGS_VERSION || hasInvalidField(current.fields))) {
       return current
     }
-    try { return await this.mutate({ kind: 'initialize' }) } catch (error) {
+    const validated = workspaceRoot === undefined ? undefined : workspaceRootSchema.safeParse(workspaceRoot)
+    try { return await this.mutate({ kind: 'initialize', ...validated?.success === true ? { workspaceRoot: validated.data } : {} }) } catch (error) {
       if (!(error instanceof DesktopSettingsFileError)) throw error
       return { kind: 'error', error }
     }
@@ -178,7 +182,7 @@ export class DesktopSettingsFile {
   }
 
   private async mutate(
-    request: { kind: 'initialize' } | { kind: 'save'; updates: Partial<DesktopUpdatePreferences> }
+    request: { kind: 'initialize'; workspaceRoot?: string } | { kind: 'save'; updates: Partial<DesktopUpdatePreferences> }
       | { kind: 'workspace-root'; workspaceRoot: string },
   ): Promise<DesktopSettingsRead> {
     let effect: 'unchanged' | 'unknown' | 'written' = 'unchanged'
@@ -197,7 +201,11 @@ export class DesktopSettingsFile {
             effect = 'written'
             return this.inspect(next)
           }
-          const next = { version: DESKTOP_SETTINGS_VERSION, updates: { allowTestAuthPopupWindow: false } }
+          const next = {
+            version: DESKTOP_SETTINGS_VERSION,
+            updates: { allowTestAuthPopupWindow: false },
+            ...request.workspaceRoot === undefined ? {} : { workspaceRoot: request.workspaceRoot },
+          }
           const raw = `${JSON.stringify(next, null, 2)}\n`
           effect = 'unknown'
           try { await writeFile(this.path, raw, { flag: 'wx', mode: 0o600 }) } catch (error) {

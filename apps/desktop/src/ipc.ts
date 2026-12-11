@@ -35,6 +35,8 @@ export const DESKTOP_IPC = {
   deviceInfo: 'dsh-desktop:device-info',
   localeBootstrap: 'dsh-desktop:locale-bootstrap',
   localeChanged: 'dsh-desktop:locale-changed',
+  /** Main → renderer: a product language chosen from the shell menu. */
+  languageChanged: 'dsh-desktop:language-changed',
   updatesChannelGet: 'dsh-desktop:updates-channel-get',
   updatesChannelSet: 'dsh-desktop:updates-channel-set',
   updatesChannelUnlock: 'dsh-desktop:updates-channel-unlock',

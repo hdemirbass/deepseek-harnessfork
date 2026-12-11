@@ -3,7 +3,7 @@ import * as desktop from '../apps/desktop/src/locale.ts'
 import { readInstallerLocales } from '../apps/desktop/scripts/installer-locales.mjs'
 /** Translations preserve executable command examples and named interpolation fields. */
 import { expect, it } from 'vitest'
-import { SHIPPED_LOCALE_IDS, localeTokens, hasInvisibleLocaleCharacters } from './shipped-locales.ts'
+import { SUPPORTED_LOCALE_IDS, localeTokens, hasInvisibleLocaleCharacters } from './shipped-locales.ts'
 
 it('retains repeated placeholders, commands, and API identifiers', () => {
   expect(localeTokens('Use /plan off, /compact and /THEME=dark with {count}, {count} and reasoning_effort.'))
@@ -31,8 +31,8 @@ it.each(['\u200b', '\ufeff'])('rejects an invisible translation character', (cha
 
 it('matches Desktop dictionaries, resolution and installer resources to the shipped catalog', () => {
   const dictionaries = Object.keys(desktop).filter(name => /^[a-z]{2}$/u.test(name)).sort()
-  expect(dictionaries).toEqual([...SHIPPED_LOCALE_IDS].sort())
-  for (const id of SHIPPED_LOCALE_IDS) {
+  expect(dictionaries).toEqual([...SUPPORTED_LOCALE_IDS].sort())
+  for (const id of SUPPORTED_LOCALE_IDS) {
     expect(desktop.resolveDesktopLocale(id).id).toBe(id === 'zh' ? 'zh-CN' : id)
     expect(desktop.resolveDesktopStartupLocale(null, [id]).id).toBe(id === 'zh' ? 'zh-CN' : id)
   }

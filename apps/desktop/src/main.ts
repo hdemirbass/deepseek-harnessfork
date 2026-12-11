@@ -7,9 +7,20 @@ import { DesktopUpdateSettings, type DesktopUpdateConfigVersion } from './update
 import { isDesktopUpdateChannel } from './settings-file.ts'
 import type { ProductEventMap, ProductEvent } from '@deepseek-ai/dsh-client-product-analytics/types'
 import { WINDOWS_TITLEBAR_HEIGHT } from './windows-layout.ts'
-import { access, readFile, writeFile } from 'node:fs/promises'
+import { access, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import {
+  PRODUCT_APP_ID,
+  PRODUCT_AUTO_UPDATES_ENABLED,
+  PRODUCT_LANGUAGES,
+  PRODUCT_NAME,
+  MIT_LICENSE_NOTICE,
+  defaultStudyWorkspaceRoot,
+  isProductLanguage,
+  type ProductLanguage,
+} from './product.ts'
+import { openProductAboutWindow } from './about-window.ts'
 import {
   app,
   BrowserWindow,
@@ -94,6 +105,8 @@ const rendererConsole = new RendererConsoleTail()
 // Platform-conventional logs directory (macOS ~/Library/Logs/<name>, otherwise under userData);
 // set before ready so the first fatal report already resolves under it.
 app.setAppLogsPath()
+// Windows taskbar/notification identity matches the packaged electron-builder appId.
+if (process.platform === 'win32' && typeof app.setAppUserModelId === 'function') app.setAppUserModelId(PRODUCT_APP_ID)
 
 function currentDesktopLocale(): ReturnType<typeof resolveDesktopLocale> {
   return resolveDesktopLocale(windowsLanguage ?? app.getLocale())
@@ -272,6 +285,7 @@ function createWindow(preload: string, show = false, primary = false): BrowserWi
     minWidth: 520,
     minHeight: 600,
     show,
+    title: PRODUCT_NAME,
     ...(process.platform === 'win32' && primary ? {
       backgroundColor: chromeFallbackFill(),
       titleBarStyle: 'hidden' as const,
@@ -386,7 +400,13 @@ function createWindow(preload: string, show = false, primary = false): BrowserWi
 }
 
 async function main(): Promise<void> {
-  const desktopSettings = await readDesktopSettings(app.getPath('userData'))
+  const desktopSettings = await readDesktopSettings(app.getPath('userData'), defaultStudyWorkspaceRoot(app.getPath('documents')))
+  // The active global root fails closed when it does not exist, so the default Study Workspace
+  // is created before the Host starts. A creation failure leaves the saved root unchanged and
+  // surfaces through the existing startup diagnostics.
+  await mkdir(desktopSettings.workspaceRoot, { recursive: true }).catch((error: unknown) => {
+    console.warn('desktop workspace: could not create the Study Workspace root', error)
+  })
   void pruneCrashReports(app.getPath('logs'))
   const journalDirectory = process.env.DSH_DESKTOP_UPDATE_JOURNAL_DIR
   const updateJournal = journalDirectory === undefined ? undefined : new DesktopUpdateJournal(journalDirectory, app.getVersion())
@@ -476,12 +496,24 @@ async function main(): Promise<void> {
     }
     finally { ordinaryDialogs.delete(controller) }
   }
-  // Copy comes from the same locale as the update prompts so the dialog
-  // chrome and its content never mix languages.
-  const showAbout = async (): Promise<void> => {
-    await ordinaryMessageBox({ type: 'info', title: locale.messages.aboutMenu, message: locale.messages.aboutProduct,
-      detail: formatDesktopMessage(locale.messages.aboutVersion, { version: app.getVersion() }),
-      buttons: [locale.messages.updateAcknowledge], cancelId: 0 })
+  /** Product language is a two-way choice: English or Turkish, shared by shell and Client UI. */
+  const productLanguage = (): ProductLanguage => locale.id === 'tr' ? 'tr' : 'en'
+  const setProductLanguage = (next: ProductLanguage): void => {
+    if (!isProductLanguage(next)) return
+    const current = resolveDesktopLocale(next)
+    writeDesktopLocaleCache(app.getPath('userData'), current.id)
+    // Always publish the selection: the Client persists it in the Host's locale.preference.
+    mainWindow?.webContents.send(DESKTOP_IPC.languageChanged, next)
+    if (current.id === locale.id) return
+    locale = current
+    platformView.notifyLocaleChanged()
+    windowsLanguage = locale.id
+    refreshApplicationMenu()
+  }
+  // An in-app modal keeps the MIT copyright/permission notice and the open-source
+  // license inventory inside the product rather than in a native message box.
+  const showAbout = (): void => {
+    openProductAboutWindow(productLanguage(), app.getVersion(), MIT_LICENSE_NOTICE)
   }
   const commandManager = new DesktopCommandManager({
     resources: process.resourcesPath,
@@ -801,7 +833,7 @@ async function main(): Promise<void> {
       }
       return true
     },
-    undefined, undefined, undefined,
+    undefined, () => PRODUCT_AUTO_UPDATES_ENABLED, undefined,
     (success, reason) => { void track('desktop_upgrade_download_result', { is_success: success, ...reason === undefined ? {} : { error_reason: reason } }) },
     updateChannel,
     undefined,
@@ -818,7 +850,11 @@ async function main(): Promise<void> {
     return state
   }
 
-  const updateSchedule = new DesktopUpdateSchedule(updates, resolveDesktopUpdateScheduleConfig(process.env))
+  // No upstream update feed is embedded in this distribution; polling stays inert instead of
+  // repeatedly reporting a missing app-update.yml from an upstream provider.
+  const updateSchedule: Pick<DesktopUpdateSchedule, 'check' | 'dispose'> = PRODUCT_AUTO_UPDATES_ENABLED
+    ? new DesktopUpdateSchedule(updates, resolveDesktopUpdateScheduleConfig(process.env))
+    : { check: async () => updates.state, dispose: () => {} }
 
   const downloadUpdate = async (version: string, revision = updates.revision): Promise<DesktopUpdateState> => {
     void track('desktop_upgrade_click', {})
@@ -1248,11 +1284,11 @@ async function main(): Promise<void> {
   const applicationIconPath = development ? join(app.getAppPath(), 'resources', 'icon-windows.png')
     : join(process.resourcesPath, 'icon.png')
   app.setAboutPanelOptions({
-    applicationName: 'DeepSeek Harness',
+    applicationName: PRODUCT_NAME,
     applicationVersion: app.getVersion(),
     // The release has no separate build number; omit Electron's bundle version.
     version: '',
-    copyright: '',
+    copyright: 'Copyright (c) 2026 DeepSeek — MIT License',
     iconPath: applicationIconPath,
   })
   // A custom application menu replaces Electron's default menu, so macOS needs
@@ -1290,21 +1326,34 @@ async function main(): Promise<void> {
       { role: 'hideOthers', label: currentDesktopLocale().messages.hideOtherApplications },
       { role: 'unhide', label: currentDesktopLocale().messages.showAllApplications }, { type: 'separator' }]
     : []
-  const applicationItems = (): MenuItemConstructorOptions[] => [
-    // Windows has no system About panel; Electron's fallback is a plain
-    // message box, so the shell shows its own dimmed dialog instead.
-    process.platform === 'win32'
-      ? { label: currentDesktopLocale().messages.aboutMenu,
-        click: () => { void showAbout().catch((error: unknown) => { console.error(error) }) } }
-      : { label: currentDesktopLocale().messages.aboutMenu, role: 'about' },
-    { type: 'separator' },
-    shortcuts.settingsMenuItem(currentDesktopLocale().messages.settingsMenu,
-      enteredWorkspace && !isMandatory(), () => { focusPrimaryWindow() }),
-    { type: 'separator' },
-    { label: currentDesktopLocale().messages.checkUpdatesMenu, click: () => { void openUpdatePrompt(true) } },
-    ...process.platform === 'darwin' || process.platform === 'win32'
-      ? [{ label: currentDesktopLocale().messages.cliCommandMenu, click: () => { void commandManager.show() } }] : [],
-    { type: 'separator' },
+  const applicationItems = (): MenuItemConstructorOptions[] => {
+    // This distribution has no upstream update feed, so no update-check entry is offered.
+    const optionalItems: MenuItemConstructorOptions[] = [
+      ...PRODUCT_AUTO_UPDATES_ENABLED
+        ? [{ label: currentDesktopLocale().messages.checkUpdatesMenu, click: () => { void openUpdatePrompt(true) } }] : [],
+      ...process.platform === 'darwin' || process.platform === 'win32'
+        ? [{ label: currentDesktopLocale().messages.cliCommandMenu, click: () => { void commandManager.show() } }] : [],
+    ]
+    return [
+      // One in-app modal on every platform: it carries the MIT notice and the
+      // open-source license inventory, and works before the Host has started.
+      { label: currentDesktopLocale().messages.aboutMenu, click: () => { showAbout() } },
+      { type: 'separator' },
+      {
+        label: currentDesktopLocale().messages.languageMenu,
+        submenu: PRODUCT_LANGUAGES.map(id => ({
+          label: currentDesktopLocale().messages[id === 'en' ? 'languageEnglish' : 'languageTurkish'],
+          type: 'radio' as const,
+          checked: productLanguage() === id,
+          click: () => { setProductLanguage(id) },
+        })),
+      },
+      { type: 'separator' },
+      shortcuts.settingsMenuItem(currentDesktopLocale().messages.settingsMenu,
+        enteredWorkspace && !isMandatory(), () => { focusPrimaryWindow() }),
+      { type: 'separator' },
+      ...optionalItems,
+      ...optionalItems.length > 0 ? [{ type: 'separator' as const }] : [],
     ...development ? [
       { label: currentDesktopLocale().messages.reloadPageMenu, role: 'reload' as const },
       { label: currentDesktopLocale().messages.restartAppHostMenu, click: () => {
@@ -1318,7 +1367,8 @@ async function main(): Promise<void> {
     ...hideCommands,
     { role: 'quit', ...(darwin ? { label: currentDesktopLocale().messages.quitApplication }
       : process.platform === 'win32' ? { label: currentDesktopLocale().messages.exitApplication } : {}) },
-  ]
+    ]
+  }
   const devToolsF12Shortcut: MenuItemConstructorOptions = { role: 'toggleDevTools', visible: false, accelerator: 'F12' }
   const windowsDevToolsShortcuts: MenuItemConstructorOptions[] = [
     { role: 'toggleDevTools', visible: false },

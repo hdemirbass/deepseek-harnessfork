@@ -1,7 +1,24 @@
 [
   {
-    "label": "About DeepSeek Harness",
-    "role": "about"
+    "label": "About hdemirbassstudyclub"
+  },
+  {
+    "type": "separator"
+  },
+  {
+    "label": "Language",
+    "submenu": [
+      {
+        "label": "English",
+        "type": "radio",
+        "checked": true
+      },
+      {
+        "label": "Türkçe",
+        "type": "radio",
+        "checked": false
+      }
+    ]
   },
   {
     "type": "separator"
@@ -13,9 +30,6 @@
   },
   {
     "type": "separator"
-  },
-  {
-    "label": "Check for Updates…"
   },
   {
     "label": "Manage dsh Command…"
@@ -32,7 +46,7 @@
   },
   {
     "role": "hide",
-    "label": "Hide DeepSeek Harness"
+    "label": "Hide hdemirbassstudyclub"
   },
   {
     "role": "hideOthers",
@@ -47,6 +61,6 @@
   },
   {
     "role": "quit",
-    "label": "Quit DeepSeek Harness"
+    "label": "Quit hdemirbassstudyclub"
   }
 ]
