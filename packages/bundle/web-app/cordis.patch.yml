@@ -585,6 +585,13 @@
     - id: voice-tutor
       name: '@deepseek-ai/dsh-voice-tutor'
 
+    # Workspace-local spaced repetition, timed mock exams, and Language Class.
+    - id: exam-engine
+      name: '@deepseek-ai/dsh-exam-engine'
+
+    - id: ui-exam-engine
+      name: '@deepseek-ai/dsh-client-ui-exam-engine'
+
 # ── the agent plane moves behind agent presets ─────────────────────────────
 #
 # Every row below composes what ONE agent contributes to the host registries:

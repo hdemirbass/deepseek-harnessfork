@@ -13,3 +13,15 @@
 
 - id: voice-tutor
   disabled: false
+
+- id: action-cards
+  disabled: false
+
+- id: client-ui-action-cards
+  disabled: false
+
+- id: exam-engine
+  disabled: false
+
+- id: ui-exam-engine
+  disabled: false
