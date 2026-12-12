@@ -582,6 +582,9 @@
     - id: ui-study-stage
       name: '@deepseek-ai/dsh-client-ui-study-stage'
 
+    - id: voice-tutor
+      name: '@deepseek-ai/dsh-voice-tutor'
+
 # ── the agent plane moves behind agent presets ─────────────────────────────
 #
 # Every row below composes what ONE agent contributes to the host registries:

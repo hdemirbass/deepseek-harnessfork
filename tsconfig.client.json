@@ -145,6 +145,7 @@
     { "path": "./packages/client/ui-subagent" },
     { "path": "./packages/client/ui-agent-team" },
     { "path": "./packages/client/ui-study-stage" },
+    { "path": "./packages/study/voice-tutor/tsconfig.client.json" },
     { "path": "./packages/experimental/client-ui-stats" },
     { "path": "./packages/client/ui-dockkit" },
     { "path": "./packages/client/ui-sidebar-right" },
