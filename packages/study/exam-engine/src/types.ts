@@ -1,5 +1,6 @@
 /** Durable study-practice records and the JSON-schema exam interchange types. */
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import type {} from '@deepseek-ai/dsh-typert-protocol'
 
 /** Spaced-repetition result selected by a learner. */
 export type ReviewGrade = 'again' | 'hard' | 'good'
@@ -21,7 +22,7 @@ export interface Flashcard {
 export interface FlashcardDraft {
   readonly front: string
   readonly back: string
-  readonly tags?: readonly string[]
+  readonly tags?: readonly string[] | undefined
 }
 
 /** One multiple-choice item in an imported or bundled assessment pack. */
@@ -31,8 +32,8 @@ export interface ExamQuestion {
   readonly prompt: string
   readonly options: readonly string[]
   readonly answerIndex: number
-  readonly explanation?: string
-  readonly timeLimitSeconds?: number
+  readonly explanation?: string | undefined
+  readonly timeLimitSeconds?: number | undefined
 }
 
 /** Documented JSON interchange shape accepted by import and the Host. */
@@ -65,3 +66,20 @@ export interface AnswerRequest extends SessionRequest { readonly correct: boolea
 
 /** One spaced-repetition review command. */
 export interface ReviewRequest extends SessionRequest { readonly cardId: string; readonly grade: ReviewGrade }
+
+declare module '@deepseek-ai/dsh-typert-protocol' {
+  interface RemoteErrorDetailsMap {
+    /** Flashcard fields did not pass the Host's content limits. */
+    'exam-engine/invalid-flashcard': {}
+    /** A card id or review grade is invalid. */
+    'exam-engine/invalid-review': {}
+    /** The requested flashcard is absent from the active Workspace. */
+    'exam-engine/card-not-found': {}
+    /** The imported or submitted exam pack is invalid. */
+    'exam-engine/invalid-exam': {}
+    /** The active Workspace already has the maximum number of custom packs. */
+    'exam-engine/exam-limit': {}
+    /** The submitted answer value is invalid. */
+    'exam-engine/invalid-answer': {}
+  }
+}

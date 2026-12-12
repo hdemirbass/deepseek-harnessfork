@@ -71,7 +71,7 @@ export default class ExamEngine extends TypertRemoteService {
   /** Load the current Workspace record; the Client supplies only a Session id, never a storage key. */
   @Remote('get')
   async get(request: { readonly sessionId: SessionId }): Promise<PracticeState> {
-    return await this.updateWorkspace(request.sessionId, state => {
+    return await this.updateWorkspace(request.sessionId, 'examEngine/get', state => {
       const next = resetForToday(state, Date.now())
       return { next, value: next }
     })
@@ -90,7 +90,7 @@ export default class ExamEngine extends TypertRemoteService {
       tags: [...new Set((parsed.data.tags ?? []).map(tag => tag.trim()).filter(Boolean))].slice(0, 12),
       createdAt: now, dueAt: now, intervalDays: 0, repetitions: 0, lapses: 0,
     }
-    return await this.updateWorkspace(request.sessionId, state => {
+    return await this.updateWorkspace(request.sessionId, 'examEngine/saveFlashcard', state => {
       const active = touchDay(state, now)
       const next = { ...active, flashcards: [card, ...active.flashcards].slice(0, 10000) }
       return { next, value: next }
@@ -103,7 +103,7 @@ export default class ExamEngine extends TypertRemoteService {
     const parsed = reviewRequestSchema.safeParse({ cardId: request.cardId, grade: request.grade })
     if (!parsed.success) throw new RemoteError('exam-engine/invalid-review', 'Choose a valid flashcard and review grade.', {})
     const now = Date.now()
-    return await this.updateWorkspace(request.sessionId, state => {
+    return await this.updateWorkspace(request.sessionId, 'examEngine/reviewFlashcard', state => {
       const index = state.flashcards.findIndex(card => card.id === parsed.data.cardId)
       if (index < 0) throw new RemoteError('exam-engine/card-not-found', 'That flashcard is no longer in this Workspace deck.', {})
       const cards = [...state.flashcards]
@@ -124,7 +124,7 @@ export default class ExamEngine extends TypertRemoteService {
   async saveExam(request: { readonly sessionId: SessionId; readonly exam: ExamPack }): Promise<PracticeState> {
     const parsed = examPackSchema.safeParse(request.exam)
     if (!parsed.success) throw new RemoteError('exam-engine/invalid-exam', 'The exam pack does not match the documented JSON schema.', {})
-    return await this.updateWorkspace(request.sessionId, state => {
+    return await this.updateWorkspace(request.sessionId, 'examEngine/saveExam', state => {
       const exams = [...state.exams.filter(exam => exam.id !== parsed.data.id), parsed.data]
       if (exams.length > 100) throw new RemoteError('exam-engine/exam-limit', 'This Workspace already has the maximum number of custom exam packs.', {})
       const next = { ...state, exams }
@@ -138,7 +138,7 @@ export default class ExamEngine extends TypertRemoteService {
     const parsed = answerRequestSchema.safeParse({ correct: request.correct })
     if (!parsed.success) throw new RemoteError('exam-engine/invalid-answer', 'The answer must be marked correct or incorrect.', {})
     const now = Date.now()
-    return await this.updateWorkspace(request.sessionId, state => {
+    return await this.updateWorkspace(request.sessionId, 'examEngine/recordAnswer', state => {
       const next = recordPracticeAnswer(state, parsed.data.correct, now)
       return { next, value: next }
     })
@@ -154,7 +154,7 @@ export default class ExamEngine extends TypertRemoteService {
       id: crypto.randomUUID(), front, back, tags: [...new Set((draft.tags ?? []).map(tag => tag.trim()).filter(Boolean))].slice(0, 12),
       createdAt: now, dueAt: now, intervalDays: 0, repetitions: 0, lapses: 0,
     }
-    await this.updateWorkspace(sessionId, state => {
+    await this.updateWorkspace(sessionId, 'examEngine/saveFlashcard', state => {
       const active = touchDay(state, now)
       return { next: { ...active, flashcards: [card, ...active.flashcards].slice(0, 10000) }, value: undefined }
     })
@@ -164,14 +164,17 @@ export default class ExamEngine extends TypertRemoteService {
   /** Serialize first-write and read/modify/write operations per Workspace. */
   private async updateWorkspace<T>(
     sessionId: SessionId,
+    action: string,
     update: (state: PracticeState) => { readonly next: PracticeState; readonly value: T },
   ): Promise<T> {
-    const workspaceId = this.workspaceIdFor(sessionId)
+    const workspaceId = this.workspaceIdFor(sessionId, action)
     const key = String(workspaceId)
     const previous = this.tails.get(key) ?? Promise.resolve()
     const operation = previous.then(async () => {
-      if (this.workspaceIdFor(sessionId) !== workspaceId) {
-        throw new RemoteError('gateway/forbidden', 'Workspace membership or access changed before the practice update.', {})
+      if (this.workspaceIdFor(sessionId, action) !== workspaceId) {
+        throw new RemoteError('remote-access/denied', 'Workspace membership or access changed before the practice update.', {
+          action, reason: 'no-allow',
+        })
       }
       const table = this.domain.table('workspaces')
       const current = table.get(workspaceId) ?? emptyPracticeState()
@@ -186,11 +189,13 @@ export default class ExamEngine extends TypertRemoteService {
   }
 
   /** Enforce both Workspace membership and the caller’s Remote authority before touching its record. */
-  private workspaceIdFor(sessionId: SessionId): WorkspaceId {
+  private workspaceIdFor(sessionId: SessionId, action: string): WorkspaceId {
     const workspace = this.ctx.workspaceRegistry.list().find(candidate => candidate.sessionIds.includes(sessionId))
     if (workspace === undefined || !this.ctx.remoteAccess.allows({ kind: 'workspace', id: workspace.id })
       || !this.ctx.remoteAccess.allows({ kind: 'session', id: sessionId })) {
-      throw new RemoteError('gateway/forbidden', 'Practice data is only available for a Session in an accessible Workspace.', {})
+      throw new RemoteError('remote-access/denied', 'Practice data is only available for a Session in an accessible Workspace.', {
+        action, reason: 'no-allow',
+      })
     }
     return workspace.id
   }

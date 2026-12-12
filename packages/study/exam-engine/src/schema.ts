@@ -5,6 +5,8 @@ import type { WorkspaceId } from '@deepseek-ai/dsh-workspace/types'
 import type { ExamPack, Flashcard, PracticeState, ReviewGrade } from './types.ts'
 import { examPackSchema } from './exam-validation.ts'
 
+export { examPackSchema }
+
 export const flashcardSchema = z.object({
   id: z.string().min(1).max(96),
   front: z.string().min(1).max(2000),
