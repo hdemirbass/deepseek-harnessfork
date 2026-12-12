@@ -12,17 +12,19 @@ import {
 import { CHARACTER_FALLBACK_SPRITES } from './character-assets.ts'
 import type { StudyStageKey } from './locales.ts'
 import { parseAssistantReplies, type EventStore, type LocaleStore } from './replies.ts'
+import { StudyTools, type StudyWorkspaceRemote } from './StudyTools.tsx'
 import css from './StudyStage.module.css'
 
 /** Business face injected by the client plugin for one Session. */
 export interface StudyStageViewInjected {
   readonly replies: EventStore
   readonly locale: LocaleStore
+  readonly workspaceFiles: StudyWorkspaceRemote
 }
 
 type StudyMode = 'single' | 'dual'
 type ProductLanguage = 'en' | 'tr'
-type StudyStageTranslate = PropsLocale<'studyStage'>['t']
+export type StudyStageTranslate = PropsLocale<'studyStage'>['t']
 
 /** One persona card; its PNG slot falls back to the bundled SVG placeholder. */
 function CharacterCard({ persona, mood, language, t, onSpriteError }: {
@@ -57,7 +59,7 @@ function CharacterCard({ persona, mood, language, t, onSpriteError }: {
 }
 
 /** Render the study stage as one Conversation View tab. */
-export function StudyStageView({ replies, locale, inputActions, t }: ConvViewProps
+export function StudyStageView({ replies, locale, workspaceFiles, sessionId, inputActions, t }: ConvViewProps
   & InjectFace<StudyStageViewInjected>
   & PropsLocale<'studyStage'>): ReactNode {
   const [mode, setMode] = useState<StudyMode>('single')
@@ -136,6 +138,7 @@ export function StudyStageView({ replies, locale, inputActions, t }: ConvViewPro
       </div>
 
       <aside className={css.column}>
+        <StudyTools t={t} inputActions={inputActions} events={replies} sessionId={sessionId} workspaceFiles={workspaceFiles} />
         <section className={css.card}>
           <div className={css.body}>
             <strong className={css.title}>{t('notes.label')}</strong>

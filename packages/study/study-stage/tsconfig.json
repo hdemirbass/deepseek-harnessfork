@@ -4,6 +4,7 @@
   "include": ["src"],
   "references": [
     { "path": "../../../vendor/cordis" },
-    { "path": "../../core/system-prompt" }
+    { "path": "../../core/system-prompt" },
+    { "path": "../../core/tools" }
   ]
 }

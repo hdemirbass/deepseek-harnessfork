@@ -25,6 +25,18 @@ it('inserts text beside an existing reference and undoes only that insertion', a
   } finally { input.dispose() }
 })
 
+it('routes transient image captures through the Session draft attachment owner', () => {
+  const addFiles = vi.fn(() => true)
+  const input = new SessionInputShell({ actx: new Context(), defaultSink: vi.fn(), addFiles, commandAttachments: {
+    serialize: async () => [], release: () => {}, unsupportedNotice: () => '',
+  } })
+  try {
+    const crop = new File(['png'], 'page-crop.png', { type: 'image/png' })
+    expect(input.actions.addFiles?.([crop])).toBe(true)
+    expect(addFiles).toHaveBeenCalledWith([crop])
+  } finally { input.dispose() }
+})
+
 it('refuses results captured before a user edit or after editor disposal', () => {
   const input = shell()
   input.setDraft('before')

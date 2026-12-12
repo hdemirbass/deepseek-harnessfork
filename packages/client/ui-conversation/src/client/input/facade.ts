@@ -82,6 +82,8 @@ export interface SessionInputDeps {
   composerBlock?: (() => ComposerBlock | undefined) | undefined
   /** Current localized quote removal copy. */
   quoteRemoveLabel?: () => string
+  /** Register transient image files with the current Session's draft owner. */
+  addFiles?: (files: readonly File[]) => boolean
   /** Command-plane attachment plumbing (the hub owns the conversation face and the copy). */
   commandAttachments: {
     /** Resolve ordered draft ids to wire payloads without sending them; rejects when an id no longer resolves. */
@@ -191,6 +193,7 @@ export class SessionInputShell implements SessionInput {
     setDraft: (text) => { this.setDraft(text) },
     persistDraft: () => { this.persistCurrentDraft() },
     addAttachments: ids => this.addAttachments(ids),
+    addFiles: files => this.deps.addFiles?.(files) ?? false,
     removeAttachment: (id) => { this.removeAttachment(id) },
     pruneAttachments: (ids) => { this.pruneAttachments(ids) },
     submit: () => { this.submit('queue') },
