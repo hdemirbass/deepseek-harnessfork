@@ -41,6 +41,10 @@
   gap: 12px;
 }
 
+.card[data-speaking='true'] .sprite {
+  box-shadow: 0 0 0 2px var(--dsw-alias-border-selected);
+}
+
 .sprite {
   display: block;
   width: 100%;

@@ -733,6 +733,7 @@
     { "path": "./packages/shared-texture/shared-texture/tsconfig.host.json" },
     { "path": "./apps/desktop-host" },
     { "path": "./packages/study/study-stage" },
+    { "path": "./packages/study/voice-tutor" },
     { "path": "./apps/desktop/tsconfig.host.json" }
   ]
 }
