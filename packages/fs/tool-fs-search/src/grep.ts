@@ -329,7 +329,7 @@ export function applyGrepTool(ctx: Context, caps: GrepToolCaps): void {
       const resolved = exec.environment === undefined
         ? await resolveSearchPath(ctx, exec, input.path)
         : undefined
-      const searchInput = resolved === undefined || input.path === undefined
+      const searchInput = resolved === undefined || input.path === undefined || resolved.path === undefined
         ? input
         : { ...input, path: resolved.path }
       const argv = buildGrepCommand(searchInput)

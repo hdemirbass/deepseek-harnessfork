@@ -45,7 +45,8 @@ export async function localFiles(ctx: Context, exec: ToolExecution): Promise<Cal
     processPath: target => source.processPath(target),
     stat: async (target, signal) => source.stat(await checked(target, signal), signal),
     lstat: async (path, options, signal) => {
-      await ctx.workingDirectory.resolveWithinRoot(path, { ...options, signal })
+      const resolveOptions = signal === undefined ? { ...options } : { ...options, signal }
+      await ctx.workingDirectory.resolveWithinRoot(path, resolveOptions)
       return source.lstat(path, options, signal)
     },
     readText: async (target, signal) => source.readText(await checked(target, signal), signal),

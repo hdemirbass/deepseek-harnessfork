@@ -133,14 +133,14 @@ export class SandboxPwshExecutor extends PwshLocalExecutor {
       // the matched fatal line, not an informational line that preceded it.
       const runnerFailure = classifyRunnerFailure(result.exitCode, result.stderr.text, runnerFailureRules)
       if (runnerFailure !== undefined) {
-        throw new SandboxUnavailableError(mode, runnerFailure.detail)
+        throw new SandboxUnavailableError(confinementMode, runnerFailure.detail)
       }
       return { ...result, sandbox: { mode, denied: classifyDenial(result, denialSignatures), enforcement } }
     }, (error) => {
       // An upstream abort remains cancellation even when it prevents spawn.
       if (spec.signal?.aborted === true) spec.signal.throwIfAborted()
       if (confined !== undefined && isRunnerSpawnFailure(error, confined.argv[0], spec.workdir)) {
-        throw new SandboxUnavailableError(mode, String(error))
+        throw new SandboxUnavailableError(confinementMode, String(error))
       }
       throw error
     })

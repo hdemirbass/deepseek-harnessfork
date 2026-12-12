@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { describe, expect, it, onTestFinished } from 'vitest'
-import type { EntryOptions } from '@deepseek-ai/cordis-plugin-loader'
+import { evaluate, isJsExpr, type EntryOptions } from '@deepseek-ai/cordis-plugin-loader'
 import { loadOverlayPatches } from '../packages/boot/app-boot/src/index.ts'
 import { readPluginMeta } from '../packages/boot/app-boot/src/package-meta.ts'
 import { bundlePatchPaths, composeEntries, initProfile, readProfileManifest } from '../packages/boot/app-boot/src/profile.ts'
@@ -339,5 +339,63 @@ describe('Desktop remote configuration delivery', () => {
     expect(visited.has('@deepseek-ai/dsh-remote-config')).toBe(false)
     visit('@deepseek-ai/dsh-desktop-host')
     expect(visited.has('@deepseek-ai/dsh-remote-config')).toBe(true)
+  })
+})
+
+/** The raw shell implementations, their model-facing tools, and the PTY-backed persistent variants. */
+const RAW_SHELL_PLUGINS = new Set([
+  '@deepseek-ai/dsh-bash-local',
+  '@deepseek-ai/dsh-pwsh-local',
+  '@deepseek-ai/dsh-bash-sandbox',
+  '@deepseek-ai/dsh-pwsh-sandbox',
+  '@deepseek-ai/dsh-tool-bash',
+  '@deepseek-ai/dsh-tool-pwsh',
+  '@deepseek-ai/dsh-tool-bash-persistent',
+  '@deepseek-ai/dsh-tool-pwsh-persistent',
+  '@deepseek-ai/dsh-terminal-bash',
+  '@deepseek-ai/dsh-terminal-pwsh',
+])
+
+interface PluginRow {
+  name?: unknown
+  disabled?: unknown
+  [key: string]: unknown
+}
+
+/** Preset plugins are nested under `config.plugins`, not Loader `group` rows. */
+function pluginRows(value: unknown, ancestors: PluginRow[] = []): { row: PluginRow; ancestors: PluginRow[] }[] {
+  if (Array.isArray(value)) return value.flatMap(item => pluginRows(item, ancestors))
+  if (value === null || typeof value !== 'object') return []
+  const row = value as PluginRow
+  const nextAncestors = 'disabled' in row ? [...ancestors, row] : ancestors
+  const own = typeof row.name === 'string' && RAW_SHELL_PLUGINS.has(row.name) ? [{ row, ancestors }] : []
+  return [...own, ...Object.values(row).flatMap(item => item === row ? [] : pluginRows(item, nextAncestors))]
+}
+
+describe('Desktop raw shell execution', () => {
+  it('disables every shipped Bash/PowerShell executor and tool row on every desktop platform', () => {
+    const rows = pluginRows(composeEntries(profileLayers('desktop')))
+    const names = rows.map(({ row }) => row.name)
+    expect(rows.length).toBeGreaterThan(0)
+    expect(names).toEqual(expect.arrayContaining([
+      '@deepseek-ai/dsh-bash-sandbox',
+      '@deepseek-ai/dsh-pwsh-sandbox',
+      '@deepseek-ai/dsh-tool-bash',
+      '@deepseek-ai/dsh-tool-pwsh',
+    ]))
+    // The Desktop profile never mounts the unconfined local executors directly.
+    expect(names).not.toContain('@deepseek-ai/dsh-bash-local')
+    expect(names).not.toContain('@deepseek-ai/dsh-pwsh-local')
+
+    for (const platform of ['linux', 'darwin', 'win32'] as const) {
+      const scope = {
+        get: (key: string) => key === 'profileContext' ? { name: 'desktop' } : undefined,
+        process: { platform, env: process.env },
+      }
+      const enabled = rows.filter(({ row, ancestors }) => ![...ancestors, row].some(entry =>
+        isJsExpr(entry.disabled) ? Boolean(evaluate(scope, entry.disabled.__jsExpr)) : Boolean(entry.disabled),
+      ))
+      expect(enabled.map(({ row }) => `${String(row.name)} (${platform})`)).toEqual([])
+    }
   })
 })

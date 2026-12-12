@@ -234,7 +234,8 @@ export class WorkingDirectoryService extends Service {
   async assertTargetWithinRoot(target: FsTarget, signal?: AbortSignal): Promise<FsTarget> {
     const root = this.accessRoot
     if (root === undefined) return target
-    const rootTarget = await this.ctx.fs.resolve(root, { signal })
+    const resolveOptions = signal === undefined ? {} : { signal }
+    const rootTarget = await this.ctx.fs.resolve(root, resolveOptions)
     const rootInfo = await this.ctx.fs.stat(rootTarget, signal)
     if (rootInfo?.type !== 'directory') {
       throw new WorkingDirectoryError(
@@ -242,7 +243,7 @@ export class WorkingDirectoryService extends Service {
         'WORKING_DIRECTORY_UNAVAILABLE',
       )
     }
-    const fresh = await this.ctx.fs.resolve(this.ctx.fs.processPath(target), { signal })
+    const fresh = await this.ctx.fs.resolve(this.ctx.fs.processPath(target), resolveOptions)
     if (!this.ctx.fs.contains(rootTarget, fresh)) {
       throw new WorkingDirectoryError(
         `working-directory: path is outside the selected global directory: ${JSON.stringify(target.displayPath)}`,
