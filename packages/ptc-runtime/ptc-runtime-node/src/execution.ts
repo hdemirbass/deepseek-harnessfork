@@ -98,7 +98,8 @@ class NodeExecution {
       if (worker.policy.sessionId !== spec.sandboxPolicy.sessionId) {
         throw new PtcRuntimeError('persistent PTC: release the retained environment before reusing it from another Session', 'PTC_RUNTIME_CONFLICT')
       }
-      if (worker.policy.mode !== spec.sandboxPolicy.mode || worker.policy.workspaceRoot !== spec.sandboxPolicy.workspaceRoot) {
+      if (worker.policy.mode !== spec.sandboxPolicy.mode || worker.policy.workspaceRoot !== spec.sandboxPolicy.workspaceRoot
+        || worker.policy.accessRoot !== spec.sandboxPolicy.accessRoot) {
         await worker.dispose()
       }
     }

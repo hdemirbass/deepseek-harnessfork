@@ -138,5 +138,13 @@ if (location.protocol === `${SCHEME}:` && location.hostname === 'app') {
   contextBridge.exposeInMainWorld('__DSH_LOCALE__', {
     read: () => ipcRenderer.invoke(DESKTOP_IPC.localeBootstrap),
     onChange: (locale: string) => { ipcRenderer.send(DESKTOP_IPC.localeChanged, locale) },
+    // The application menu owns an English/Turkish toggle; forward it to the Client locale service.
+    subscribe: (listener: (language: string) => void) => {
+      const handle = (_event: Electron.IpcRendererEvent, value: unknown): void => {
+        if (typeof value === 'string') listener(value)
+      }
+      ipcRenderer.on(DESKTOP_IPC.languageChanged, handle)
+      return () => { ipcRenderer.off(DESKTOP_IPC.languageChanged, handle) }
+    },
   })
 }

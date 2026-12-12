@@ -13,8 +13,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import { LocalFileSystem } from '@deepseek-ai/dsh-fs-local'
+import type { FsTarget } from '@deepseek-ai/dsh-fs'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { remoteErrorOf } from '@deepseek-ai/dsh-typert-protocol'
+import { WorkingDirectoryError } from '@deepseek-ai/dsh-working-directory'
+import type {} from '@deepseek-ai/dsh-working-directory'
 import { WorkspaceFiles, type Config, type WorkspaceFileScope } from '../src/index.ts'
 import { brandString } from '@deepseek-ai/dsh-brand'
 
@@ -34,6 +37,11 @@ export interface Harness {
   readonly outside: string
   readonly ctx: Context
   readonly scope: WorkspaceFileScope
+  /**
+   * Activate or clear the Host-wide root boundary used by these filesystem integration tests.
+   * @param root - selected global root, or undefined for ordinary per-Session access.
+   */
+  globalRoot(root: string | undefined): void
   /**
    * The service under test, at the given caps. One per test: the service key is
    * global to the Context, so a second call with caps is a defect in the test.
@@ -60,12 +68,36 @@ export async function openWorkspace(prefix: string): Promise<Harness> {
     workspaceRoot: workspace,
     resolve: () => ({ mode: 'workspace-write', workspaceRoot: workspace }),
   } as never)
+  let globalRoot: string | undefined
+  const assertTargetWithinRoot = async (target: FsTarget, signal?: AbortSignal): Promise<FsTarget> => {
+    const selected = globalRoot
+    if (selected === undefined) return target
+    const rootTarget = await ctx.fs.resolve(selected, signal === undefined ? {} : { signal })
+    const rootInfo = await ctx.fs.stat(rootTarget, signal)
+    if (rootInfo?.type !== 'directory') {
+      throw new WorkingDirectoryError('selected global directory is unavailable', 'WORKING_DIRECTORY_UNAVAILABLE')
+    }
+    const fresh = await ctx.fs.resolve(ctx.fs.processPath(target), signal === undefined ? {} : { signal })
+    if (!ctx.fs.contains(rootTarget, fresh)) {
+      throw new WorkingDirectoryError('path is outside the selected global directory', 'WORKING_DIRECTORY_OUTSIDE_ROOT')
+    }
+    return fresh
+  }
+  const workingDirectory = {
+    get accessRoot() { return globalRoot },
+    assertTargetWithinRoot,
+    async resolveWithinRoot(path: string, options: { cwd?: string; signal?: AbortSignal } = {}) {
+      return await assertTargetWithinRoot(await ctx.fs.resolve(path, options), options.signal)
+    },
+  }
+  ctx.provide('workingDirectory', workingDirectory as never)
   let service: WorkspaceFiles | undefined
   return {
     workspace,
     outside,
     ctx,
     scope: fileScope(workspace),
+    globalRoot: (root) => { globalRoot = root },
     endpoint: (caps) => {
       if (service !== undefined) {
         if (caps !== undefined) throw new Error('the harness serves one WorkspaceFiles per test; hoist the endpoint')

@@ -177,6 +177,18 @@ export class SandboxedFileSystem extends LocalFileSystem {
   private async checkedTarget(target: FsTarget, sandboxPolicy?: SandboxExecutionPolicy): Promise<FsTarget> {
     const policy = sandboxPolicy ?? this.ctx.sandboxPolicy.resolve()
     const { mode } = policy
+    if (policy.accessRoot !== undefined) {
+      const root = await this.resolve(policy.accessRoot)
+      const rootInfo = await this.stat(root)
+      const fresh = await this.resolve(this.processPath(target))
+      if (rootInfo?.type !== 'directory' || !await isPathUnder(fresh.targetKey, root.targetKey)) {
+        throw new FsError(
+          `cannot modify "${target.displayPath}": file access is outside the selected global directory`,
+          'FS_SANDBOX_DENIED',
+        )
+      }
+      target = fresh
+    }
     if (mode === 'danger-full-access') return target
     if (mode === 'read-only') {
       throw new FsError(`cannot write "${target.displayPath}": file access denied under read-only mode`, 'FS_SANDBOX_DENIED')

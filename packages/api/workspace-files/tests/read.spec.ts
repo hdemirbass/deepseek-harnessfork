@@ -141,6 +141,28 @@ describe('workspaceFiles.read — read access and file kinds', () => {
     expect(await endpoint().read(harness.scope, '../outside/notes.txt', {}, signal())).toMatchObject({ text: 'outside', eof: true })
   })
 
+  it('refuses file reads and metadata outside an active global root', async () => {
+    await writeFile(join(workspace, 'inside.txt'), 'inside', 'utf8')
+    await writeFile(join(outside, 'outside.txt'), 'outside', 'utf8')
+    harness.globalRoot(workspace)
+    const service = endpoint()
+    expect(await service.read(harness.scope, 'inside.txt', {}, signal())).toMatchObject({ text: 'inside' })
+    for (const operation of [
+      service.read(harness.scope, join(outside, 'outside.txt'), {}, signal()),
+      service.readBytes(harness.scope, join(outside, 'outside.txt'), { range: { length: 1 } }, signal()),
+      service.stat(harness.scope, join(outside, 'outside.txt'), signal()),
+    ]) {
+      expect(await failureOf(operation)).toMatchObject({ code: 'workspace-file/outside-workspace' })
+    }
+  })
+
+  it('fails closed when the active global root is unavailable', async () => {
+    await writeFile(join(workspace, 'inside.txt'), 'inside', 'utf8')
+    harness.globalRoot(join(workspace, 'missing-root'))
+    const failure = await failureOf(endpoint().stat(harness.scope, 'inside.txt', signal()))
+    expect(failure.code).toBe('workspace-file/outside-workspace')
+  })
+
   it('preserves a filesystem provider refusal for an outside file', async () => {
     await writeFile(join(outside, 'notes.txt'), 'outside', 'utf8')
     const refusal = new FsError('backend denied read', 'FS_SANDBOX_DENIED')

@@ -4,7 +4,8 @@ import * as fsp from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
-import { readDesktopSettings } from '../src/settings.ts'
+import { defaultDesktopWorkspaceRoot, readDesktopSettings } from '../src/settings.ts'
+import { STUDY_WORKSPACE_FOLDER } from '../src/product.ts'
 
 vi.mock('node:fs/promises', async importOriginal => ({ ...await importOriginal<typeof import('node:fs/promises')>() }))
 
@@ -23,9 +24,24 @@ it('creates a discoverable version 1 default file on first launch without touchi
   const { userData, path } = fixture()
   rmSync(join(userData, 'desktop'), { recursive: true })
   writeFileSync(join(userData, 'keybindings.json'), 'existing shortcuts\n')
-  expect(await readDesktopSettings(userData)).toEqual({ updates: { allowTestAuthPopupWindow: false } })
-  expect(readFileSync(path, 'utf8')).toBe('{\n  "version": "1",\n  "updates": {\n    "allowTestAuthPopupWindow": false\n  }\n}\n')
+  const workspaceRoot = join(userData, 'study-workspace')
+  expect(await readDesktopSettings(userData, workspaceRoot)).toEqual({
+    updates: { allowTestAuthPopupWindow: false }, workspaceRoot,
+  })
+  expect(readFileSync(path, 'utf8')).toBe(`{\n  "version": "1",\n  "updates": {\n    "allowTestAuthPopupWindow": false\n  },\n  "workspaceRoot": ${JSON.stringify(workspaceRoot)}\n}\n`)
   expect(readFileSync(join(userData, 'keybindings.json'), 'utf8')).toBe('existing shortcuts\n')
+})
+
+it('uses the Documents Study Workspace root automatically when no root is configured', async () => {
+  const { userData, path } = fixture()
+  rmSync(join(userData, 'desktop'), { recursive: true })
+  const expected = defaultDesktopWorkspaceRoot()
+  expect(expected.endsWith(STUDY_WORKSPACE_FOLDER)).toBe(true)
+  expect((await readDesktopSettings(userData, expected)).workspaceRoot).toBe(expected)
+  expect(JSON.parse(readFileSync(path, 'utf8'))).toMatchObject({ workspaceRoot: expected })
+  const configured = join(userData, 'chosen-workspace')
+  writeFileSync(path, JSON.stringify({ version: '1', workspaceRoot: configured }))
+  expect((await readDesktopSettings(userData)).workspaceRoot).toBe(configured)
 })
 
 it('migrates unversioned documents to version 1 and resets legacy nightly preferences to stable', async () => {

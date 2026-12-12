@@ -1,7 +1,24 @@
 [
   {
-    "label": "关于 DeepSeek Harness",
-    "role": "about"
+    "label": "关于 hdemirbassstudyclub"
+  },
+  {
+    "type": "separator"
+  },
+  {
+    "label": "语言",
+    "submenu": [
+      {
+        "label": "English",
+        "type": "radio",
+        "checked": true
+      },
+      {
+        "label": "Türkçe",
+        "type": "radio",
+        "checked": false
+      }
+    ]
   },
   {
     "type": "separator"
@@ -13,9 +30,6 @@
   },
   {
     "type": "separator"
-  },
-  {
-    "label": "检查更新…"
   },
   {
     "label": "管理 dsh 命令…"
@@ -32,7 +46,7 @@
   },
   {
     "role": "hide",
-    "label": "隐藏 DeepSeek Harness"
+    "label": "隐藏 hdemirbassstudyclub"
   },
   {
     "role": "hideOthers",
@@ -47,6 +61,6 @@
   },
   {
     "role": "quit",
-    "label": "退出 DeepSeek Harness"
+    "label": "退出 hdemirbassstudyclub"
   }
 ]

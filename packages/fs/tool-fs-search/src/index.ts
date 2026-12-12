@@ -62,6 +62,7 @@ export {
   SearchError,
   previewLine,
   resolveRgPath,
+  resolveSearchPath,
   runRipgrep,
   toWorkdirRelative,
   trySaveFormattedResult,

@@ -1,7 +1,8 @@
 /**
  * Authenticated GET/HEAD /api/file reads bounded file responses through
- * the composed filesystem provider. Paths and MIME types do not restrict access;
- * the connection service authenticates requests before this handler. A request
+ * the composed filesystem provider. An active global workspace root contains
+ * resolved targets; MIME types do not restrict access, and the connection service
+ * authenticates requests before this handler. A request
  * without the current `v` version is redirected, uncached, to the versioned URL,
  * whose response is cacheable indefinitely.
  * @module @deepseek-ai/dsh-api-session-controller/media-references
@@ -12,6 +13,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-client-connection'
 import type {} from '@deepseek-ai/dsh-attachment'
 import { FsError, type FileSystem } from '@deepseek-ai/dsh-fs'
+import type {} from '@deepseek-ai/dsh-working-directory'
 import mime from 'mime-types'
 
 const BASE_HEADERS = {
@@ -23,7 +25,12 @@ const NO_STORE = { ...BASE_HEADERS, 'Cache-Control': 'private, no-store' }
 // A versioned URL names one file version, so its response never changes.
 const VERSIONED = { ...BASE_HEADERS, 'Cache-Control': 'private, max-age=31536000, immutable' }
 
-async function serveFile(request: Request, fs: FileSystem, maxBytes: number): Promise<Response> {
+async function serveFile(
+  request: Request,
+  fs: FileSystem,
+  maxBytes: number,
+  directories: Context['workingDirectory'] | undefined,
+): Promise<Response> {
   const fail = (status: number, text: string): Response =>
     new Response(request.method === 'HEAD' ? null : text, { status, headers: NO_STORE })
   const params = new URL(request.url).searchParams
@@ -31,7 +38,9 @@ async function serveFile(request: Request, fs: FileSystem, maxBytes: number): Pr
   if (path === null || path.length === 0) return fail(400, 'missing path')
   if (path.includes('\0') || !isAbsolute(path)) return fail(400, 'absolute path required')
   try {
-    const target = await fs.resolve(path, { signal: request.signal })
+    const target = directories === undefined
+      ? await fs.resolve(path, { signal: request.signal })
+      : await directories.resolveWithinRoot(path, { signal: request.signal })
     const info = await fs.stat(target, request.signal)
     if (info === undefined) return fail(404, 'not found')
     if (info.type !== 'file') return fail(403, 'not a regular file')
@@ -53,6 +62,10 @@ async function serveFile(request: Request, fs: FileSystem, maxBytes: number): Pr
     headers['Content-Length'] = String(bytes.byteLength)
     return new Response(bytes.slice(), { headers })
   } catch (error: unknown) {
+    const code = typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined
+    if (code === 'WORKING_DIRECTORY_OUTSIDE_ROOT' || code === 'WORKING_DIRECTORY_UNAVAILABLE') {
+      return fail(403, 'outside workspace')
+    }
     if (!(error instanceof FsError)) throw error
     const statuses: Partial<Record<FsError['code'], number>> = {
       FS_NOT_FOUND: 404,
@@ -78,7 +91,7 @@ export const SessionMediaReferences = {
       path: '/api/file',
       methods: ['GET', 'HEAD'],
       requestBody: 'buffered',
-      fetch: request => serveFile(request, ctx.fs, maxBytes),
+      fetch: request => serveFile(request, ctx.fs, maxBytes, ctx.get('workingDirectory')),
     }), 'session-controller: /api/file')
   },
 }

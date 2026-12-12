@@ -22,8 +22,12 @@
 
 import { isAbsolute, relative, sep } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
-import { spawnRipgrep } from '@deepseek-ai/dsh-util-ripgrep'
+import { resolveRgPath, spawnRipgrep } from '@deepseek-ai/dsh-util-ripgrep'
 export { resolveRgPath } from '@deepseek-ai/dsh-util-ripgrep'
+import type {} from '@deepseek-ai/dsh-fs'
+import type {} from '@deepseek-ai/dsh-sandbox'
+import type {} from '@deepseek-ai/dsh-sandbox-policy'
+import type {} from '@deepseek-ai/dsh-working-directory'
 import { HarnessError } from '@deepseek-ai/dsh-llm'
 import { ItemRetainer, TextRetainer } from '@deepseek-ai/dsh-output-retention'
 import type { RetainedItems } from '@deepseek-ai/dsh-output-retention'
@@ -184,6 +188,22 @@ export function interpretRipgrep(
   return { stdout: outcome.stdout, noMatches: outcome.exitCode === 1 }
 }
 
+/** Resolve a search target through the filesystem and keep it inside the selected global root. */
+export async function resolveSearchPath(
+  ctx: Context,
+  exec: ToolExecution,
+  path: string | undefined,
+): Promise<{ readonly workdir: string; readonly path: string | undefined }> {
+  const workdir = exec.agent === undefined
+    ? ctx.workingDirectory.accessRoot ?? process.cwd()
+    : await ctx.workingDirectory.ensure(exec.agent, exec.signal)
+  if (path === undefined) return { workdir, path: undefined }
+  const target = await ctx.workingDirectory.resolveWithinRoot(path, { cwd: workdir, signal: exec.signal })
+  const info = await ctx.fs.stat(target, exec.signal)
+  if (info === undefined) throw new SearchError(`search path not found: ${JSON.stringify(path)}`, 'SEARCH_FAILED')
+  return { workdir, path: ctx.fs.processPath(target) }
+}
+
 /**
  * Run the packaged ripgrep binary with a plain argv vector and return its
  * complete raw stdout. The working directory is the calling agent's session
@@ -233,12 +253,11 @@ export async function runRipgrep(
     throw new SearchError(`${toolName} was aborted before completion (tool timeout or caller cancellation)`, 'SEARCH_ABORTED')
   }
   const workdir = exec.agent === undefined
-    ? process.cwd()
+    ? ctx.workingDirectory.accessRoot ?? process.cwd()
     : await ctx.workingDirectory.ensure(exec.agent, exec.signal)
   let handle: SubprocessHandle
   try {
-    handle = await spawnRipgrep(ctx.subprocess, {
-      argv,
+    const spec = {
       cwd: workdir,
       stdio: {
         stdin: 'ignore',
@@ -247,7 +266,30 @@ export async function runRipgrep(
       },
       graceMs,
       signal: exec.signal,
-    } satisfies SubprocessSpawnSpec)
+    } satisfies Omit<SubprocessSpawnSpec, 'argv'>
+    const accessRoot = ctx.workingDirectory.accessRoot
+    if (accessRoot === undefined) {
+      handle = await spawnRipgrep(ctx.subprocess, { ...spec, argv })
+    } else {
+      const sandbox = ctx.get('sandbox')
+      const sandboxPolicy = ctx.get('sandboxPolicy')
+      if (sandbox === undefined || sandboxPolicy === undefined) {
+        throw new SearchError('selected global directory requires a process sandbox; search was not started', 'SEARCH_FAILED')
+      }
+      if (exec.environment !== undefined) {
+        throw new SearchError('search in a remote filesystem cannot enforce the selected global directory', 'SEARCH_FAILED')
+      }
+      const executable = await resolveRgPath()
+      const policy = sandboxPolicy.resolve(exec.agent === undefined ? {} : { session: exec.agent.session, mode: 'read-only' })
+      const confined = await sandbox.confine([executable, '--no-config', ...argv], {
+        ...policy,
+        mode: 'read-only',
+        workspaceRoot: accessRoot,
+        accessRoot,
+        processCwd: workdir,
+      }, exec.signal)
+      handle = ctx.subprocess.spawn({ ...spec, argv: confined.argv })
+    }
   } catch (error: unknown) {
     // Node's spawn() throws synchronously for a NUL in argv, and the local
     // impl can throw synchronously when the signal aborts between the check

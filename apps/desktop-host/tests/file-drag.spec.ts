@@ -3,6 +3,7 @@ import { mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
+import type { FsTarget } from '@deepseek-ai/dsh-fs'
 import { LocalFileSystem } from '@deepseek-ai/dsh-fs-local'
 import SessionStore from '@deepseek-ai/dsh-session-store'
 import { createLiveSession, MemorySessionDataService } from '@deepseek-ai/dsh-agent-loop-testkit'
@@ -44,6 +45,38 @@ it('rejects unscoped references and missing Sessions', async () => {
   await expect(localDragResource(f.ctx, f.path)).rejects.toThrow('Session resource')
   await expect(localDragResource(f.ctx, sessionFileAddress('missing', f.path))).rejects.toThrow('Session unavailable')
   await expect(localDragResource(f.ctx, sessionFileAddress(f.id, f.root))).resolves.toBeNull()
+})
+
+it('refuses to borrow an outside file when the global workspace root is active', async () => {
+  const f = await fixture()
+  const outside = await mkdtemp(join(tmpdir(), 'dsh-host-drag-outside-'))
+  onTestFinished(() => rm(outside, { recursive: true, force: true }))
+  const outsidePath = join(outside, 'outside.pdf')
+  await writeFile(outsidePath, 'outside bytes')
+  const rootTarget = await f.ctx.fs.resolve(f.root)
+  const assertTargetWithinRoot = async (target: FsTarget, signal?: AbortSignal): Promise<FsTarget> => {
+    const fresh = await f.ctx.fs.resolve(f.ctx.fs.processPath(target), signal === undefined ? {} : { signal })
+    if (!f.ctx.fs.contains(rootTarget, fresh)) {
+      throw Object.assign(new Error('outside selected root'), { code: 'WORKING_DIRECTORY_OUTSIDE_ROOT' })
+    }
+    return fresh
+  }
+  f.ctx.provide('workingDirectory', {
+    accessRoot: f.root,
+    assertTargetWithinRoot,
+    async resolveWithinRoot(path: string, options: { cwd?: string; signal?: AbortSignal } = {}) {
+      return await assertTargetWithinRoot(await f.ctx.fs.resolve(path, options), options.signal)
+    },
+  } as never)
+  const inspect = vi.spyOn(f.ctx.fs, 'lstat')
+  const read = vi.spyOn(f.ctx.fs, 'readByteRange')
+  await expect(localDragResource(f.ctx, sessionFileAddress(f.id, outsidePath)))
+    .rejects.toMatchObject({ code: 'WORKING_DIRECTORY_OUTSIDE_ROOT' })
+  expect(inspect).not.toHaveBeenCalled()
+  expect(read).not.toHaveBeenCalled()
+  expect(await localDragResource(f.ctx, f.address)).toMatchObject({
+    size: f.bytes.length, sha256: createHash('sha256').update(f.bytes).digest('hex'),
+  })
 })
 
 it('does not authorize borrowing when the filesystem has no Host mapping', async () => {

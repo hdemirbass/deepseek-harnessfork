@@ -410,6 +410,17 @@ describe('workspaceFiles.changes — backends and access', () => {
     expect(watch).not.toHaveBeenCalled()
   })
 
+  it('rejects an outside file watch when the global root boundary is active', async () => {
+    const path = join(harness.outside, 'outside.txt')
+    await writeFile(path, 'outside contents')
+    harness.globalRoot(harness.workspace)
+    const stream = open(harness.endpoint(), path)
+    await expect(failureOf(stream.next())).resolves.toMatchObject({
+      code: 'workspace-file/outside-workspace', details: { path },
+    })
+    expect(watch).not.toHaveBeenCalled()
+  })
+
   it('watches a directory whose path descends from the workspace root through a link resolving outside', async () => {
     await mkdir(join(harness.outside, 'nested'))
     await symlink(harness.outside, join(harness.workspace, 'escape'), process.platform === 'win32' ? 'junction' : 'dir')

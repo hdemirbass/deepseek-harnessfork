@@ -15,7 +15,7 @@
 
 import { realpathSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { relative } from 'node:path'
+import { isAbsolute, relative, sep } from 'node:path'
 import { HarnessError } from '@deepseek-ai/dsh-error'
 import type { SandboxExecutionPolicy } from './index.ts'
 
@@ -72,6 +72,12 @@ export function canonicalPath(path: string): string {
   }
 }
 
+/** Whether an absolute canonical path is the selected root or one of its descendants. */
+function isPathWithin(path: string, root: string): boolean {
+  const child = relative(root, path)
+  return child === '' || (child !== '..' && !child.startsWith(`..${sep}`) && !isAbsolute(child))
+}
+
 /**
  * The workspace-owned writable roots — the policy's workspace root plus its
  * explicit extra directories, as a canonical, deduplicated allow-list. Both
@@ -86,8 +92,19 @@ export function canonicalPath(path: string): string {
  */
 export function workspaceWritableRoots(policy: SandboxExecutionPolicy): string[] {
   if (policy.mode !== 'workspace-write') return []
+  const workspace = canonicalPath(policy.workspaceRoot)
+  const boundary = policy.accessRoot === undefined ? undefined : canonicalPath(policy.accessRoot)
+  if (boundary !== undefined && !isPathWithin(workspace, boundary)) {
+    throw new SandboxInvalidRootError(policy.workspaceRoot, `must be inside the selected access root ${JSON.stringify(boundary)}`, 'workspace root')
+  }
   const additional = (policy.additionalWritableRoots ?? []).map(additionalRoot)
-  return [...new Set([canonicalPath(policy.workspaceRoot), ...additional])]
+  if (boundary !== undefined) {
+    const outside = additional.find(root => !isPathWithin(root, boundary))
+    if (outside !== undefined) {
+      throw new SandboxInvalidRootError(outside, `must be inside the selected access root ${JSON.stringify(boundary)}`)
+    }
+  }
+  return [...new Set([workspace, ...additional])]
 }
 
 /**
@@ -102,5 +119,8 @@ export function workspaceWritableRoots(policy: SandboxExecutionPolicy): string[]
  */
 export function writableRoots(policy: SandboxExecutionPolicy): string[] {
   if (policy.mode !== 'workspace-write') return []
-  return [...new Set([...workspaceWritableRoots(policy), canonicalPath('/tmp'), canonicalPath(tmpdir())])]
+  const workspace = workspaceWritableRoots(policy)
+  // A globally selected directory is an absolute access boundary; host temp directories are outside it.
+  if (policy.accessRoot !== undefined) return workspace
+  return [...new Set([...workspace, canonicalPath('/tmp'), canonicalPath(tmpdir())])]
 }

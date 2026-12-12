@@ -22,9 +22,9 @@
  */
 
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, realpathSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { isAbsolute, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   LAUNCHER_BIN,
@@ -34,7 +34,7 @@ import {
 } from '@deepseek-ai/node-addon-system/landlock-run'
 import { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
-import { SandboxPreparationError, SandboxProvider, SandboxUnavailableError, canonicalPath } from '@deepseek-ai/dsh-sandbox'
+import { SandboxInvalidRootError, SandboxPreparationError, SandboxProvider, SandboxUnavailableError, canonicalPath } from '@deepseek-ai/dsh-sandbox'
 import type { ConfinedArgv, ConfinedSandboxMode, RunnerFailureRule, SandboxEnforcement, SandboxPolicy } from '@deepseek-ai/dsh-sandbox'
 import type { SessionId } from '@deepseek-ai/dsh-session'
 import { AclWriteGrant, isTempRootInsideWorkspace, registerAclDiagnosisSkill, tempWriteSid, workspaceWriteSid } from '@deepseek-ai/dsh-sandbox-windows-acl'
@@ -58,6 +58,12 @@ function aclPreparationFailure(step: string, error: unknown, cleanupFailures: re
     'SANDBOX_PREPARATION_FAILED',
     { cause: cleanupFailures.length === 0 ? error : new AggregateError([error, ...cleanupFailures], `sandbox-local windows-acl ${failed}`) },
   )
+}
+
+/** Whether an absolute path is equal to or below an absolute root. */
+function isPathWithin(path: string, root: string): boolean {
+  const child = relative(root, path)
+  return child === '' || (child !== '..' && !child.startsWith(`..${sep}`) && !isAbsolute(child))
 }
 
 /** Plugin config. All optional — `static Config` supplies the defaults. */
@@ -344,9 +350,34 @@ export class LocalSandboxProvider extends SandboxProvider {
   async confine(argv: readonly string[], policy: SandboxPolicy, signal?: AbortSignal): Promise<ConfinedArgv> {
     signal?.throwIfAborted()
     policy = { ...policy, workspaceRoot: canonicalPath(policy.workspaceRoot) }
+    let command = [...argv]
+    if (policy.accessRoot !== undefined) {
+      let accessRoot: string
+      try {
+        accessRoot = realpathSync.native(policy.accessRoot)
+        if (!statSync(accessRoot).isDirectory()) throw new Error('not a directory')
+      } catch (error) {
+        throw new SandboxInvalidRootError(policy.accessRoot, `cannot read the selected directory: ${String(error)}`, 'global access root')
+      }
+      const cwd = canonicalPath(policy.processCwd ?? accessRoot)
+      if (!isPathWithin(cwd, accessRoot)) {
+        throw new SandboxInvalidRootError(policy.processCwd ?? cwd, `must be inside the selected access root ${JSON.stringify(accessRoot)}`, 'process working directory')
+      }
+      const executable = command[0]
+      const processExecutable = executable !== undefined && isAbsolute(executable) ? canonicalPath(executable) : undefined
+      if (processExecutable !== undefined) command = [processExecutable, ...command.slice(1)]
+      policy = {
+        ...policy, accessRoot, processCwd: cwd, workspaceRoot: accessRoot,
+        ...processExecutable === undefined ? {} : { processExecutable },
+      }
+      if ((this.internals.platform ?? process.platform) === 'win32') {
+        throw new SandboxUnavailableError(policy.mode,
+          'this Windows runner cannot restrict file reads to the selected directory; refusing to start the process')
+      }
+    }
     if (this.runnerCommand !== undefined) {
       return Promise.resolve<ConfinedArgv>({
-        argv: [...this.runnerCommand, ...bwrapProfileArgs(policy), '--', ...argv],
+        argv: [...this.runnerCommand, ...bwrapProfileArgs(policy), '--', ...command],
         enforcement: 'full',
         denialSignatures: DENIAL_SIGNATURES.runnerCommand,
         runnerFailureRules: [{ fatalSignatures: this.configuredRunnerFailureSignatures }],
@@ -355,7 +386,7 @@ export class LocalSandboxProvider extends SandboxProvider {
     const selected = this.selectRunner(policy.mode)
     const runnerArgv = this.runnerArgv(selected.runner, policy)
     return Promise.resolve<ConfinedArgv>({
-      argv: [...runnerArgv, '--', ...argv],
+      argv: [...runnerArgv, '--', ...command],
       enforcement: selected.enforcement,
       denialSignatures: DENIAL_SIGNATURES[selected.runner],
       runnerFailureRules: RUNNER_FAILURE_RULES[selected.runner],

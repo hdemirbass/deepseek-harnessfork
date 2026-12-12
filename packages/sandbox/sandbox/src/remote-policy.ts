@@ -34,6 +34,9 @@ export async function remoteSandboxPolicy(
   defaultDirectory: () => Promise<string>,
 ): Promise<SandboxExecutionPolicy | undefined> {
   if (policy === undefined) return undefined
+  if (policy.accessRoot !== undefined) {
+    throw new Error('a remote execution environment cannot enforce the selected local global directory')
+  }
   if (directory !== undefined) return { mode: policy.mode, workspaceRoot: directory }
   if (policy.mode === 'danger-full-access') return undefined
   return { mode: policy.mode, workspaceRoot: await defaultDirectory() }

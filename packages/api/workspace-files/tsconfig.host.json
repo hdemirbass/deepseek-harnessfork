@@ -11,6 +11,7 @@
     "src/types.ts",
     "src/changes.ts",
     "src/descent.ts",
+    "src/root-guard.ts",
     "src/search.ts"
   ],
   "references": [

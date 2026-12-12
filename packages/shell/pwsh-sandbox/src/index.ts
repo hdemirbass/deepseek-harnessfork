@@ -64,7 +64,7 @@ export class SandboxPwshExecutor extends PwshLocalExecutor {
    * Unconfined processes have no entry.
    */
   private readonly processFacts = new Map<ShellProcess, {
-    mode: ConfinedSandboxMode
+    mode: SandboxMode
     enforcement: SandboxEnforcement
     denialSignatures: readonly string[]
     runnerFailureRules: readonly RunnerFailureRule[]
@@ -96,15 +96,22 @@ export class SandboxPwshExecutor extends PwshLocalExecutor {
   override async execute(spec: ShellExecSpec): Promise<ShellExecution> {
     const policy = spec.sandboxPolicy as SandboxExecutionPolicy
     const { mode } = policy
-    if (mode === 'danger-full-access') {
+    if (mode === 'danger-full-access' && policy.accessRoot === undefined) {
       return SandboxPwshExecutor.decorateResult(
         await super.execute(spec),
         result => ({ ...result, sandbox: { mode, denied: false } }),
       )
     }
+    const confinementMode: ConfinedSandboxMode = mode === 'danger-full-access' ? 'workspace-write' : mode
+    const processPolicy = {
+      ...policy,
+      mode: confinementMode,
+      ...policy.accessRoot === undefined ? {} : { workspaceRoot: policy.accessRoot },
+      processCwd: spec.workdir,
+    }
     let confined: ConfinedArgv | undefined
     const ex = await this.executeArgv(spec, async (signal) => {
-      const prepared = await this.confine(spec, { ...policy, mode }, signal)
+      const prepared = await this.confine(spec, processPolicy, signal)
       signal.throwIfAborted()
       confined = prepared
       return prepared.argv
@@ -126,14 +133,14 @@ export class SandboxPwshExecutor extends PwshLocalExecutor {
       // the matched fatal line, not an informational line that preceded it.
       const runnerFailure = classifyRunnerFailure(result.exitCode, result.stderr.text, runnerFailureRules)
       if (runnerFailure !== undefined) {
-        throw new SandboxUnavailableError(mode, runnerFailure.detail)
+        throw new SandboxUnavailableError(confinementMode, runnerFailure.detail)
       }
       return { ...result, sandbox: { mode, denied: classifyDenial(result, denialSignatures), enforcement } }
     }, (error) => {
       // An upstream abort remains cancellation even when it prevents spawn.
       if (spec.signal?.aborted === true) spec.signal.throwIfAborted()
       if (confined !== undefined && isRunnerSpawnFailure(error, confined.argv[0], spec.workdir)) {
-        throw new SandboxUnavailableError(mode, String(error))
+        throw new SandboxUnavailableError(confinementMode, String(error))
       }
       throw error
     })

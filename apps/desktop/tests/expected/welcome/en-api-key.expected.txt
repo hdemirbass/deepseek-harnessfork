@@ -1,7 +1,7 @@
-DeepSeek Harness
-DeepSeek Harness
+hdemirbassstudyclub
+hdemirbassstudyclub
 Add an API key to get started
-Configure official DeepSeek models to start using Harness
+Add your own model API key in Settings → Models to get started
 Enter API key [password]
 Save and continue [disabled]
 Set up later

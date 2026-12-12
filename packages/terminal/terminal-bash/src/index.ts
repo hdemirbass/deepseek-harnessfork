@@ -102,13 +102,19 @@ function startupTimeout(): TerminalError {
 
 async function spawnArgv(ctx: Context, config: ResolvedConfig, policy: SandboxExecutionPolicy, signal?: AbortSignal): Promise<string[]> {
   const argv = [config.shellPath, ...config.shellArgs]
-  if (policy.mode === 'danger-full-access') return argv
+  if (policy.mode === 'danger-full-access' && policy.accessRoot === undefined) return argv
   const sandbox = ctx.get('sandbox')
   if (sandbox === undefined) {
     throw new TerminalError(`terminal-bash: sandbox mode "${policy.mode}" requires a ctx.sandbox provider in the execution world`, 'NO_SANDBOX')
   }
-  // Re-state the discriminant because object spread does not preserve its narrowed type.
-  return (await sandbox.confine(argv, { ...policy, mode: policy.mode }, signal)).argv
+  // A global access root remains a boundary under danger-full-access: that mode may write within the root, never around it.
+  const mode = policy.mode === 'danger-full-access' ? 'workspace-write' : policy.mode
+  const confinedPolicy = {
+    ...policy,
+    mode,
+    ...policy.accessRoot === undefined ? {} : { workspaceRoot: policy.accessRoot },
+  }
+  return (await sandbox.confine(argv, confinedPolicy, signal)).argv
 }
 
 // TODO(pty-initialize-race-home): Fold this outer abort race into
@@ -204,13 +210,14 @@ export class BashTerminalBackend implements TerminalBackend {
   async spawn(spec: TerminalBackendSpawnSpec): Promise<LocalPtySession> {
     spec.signal?.throwIfAborted()
     ensureSandboxModeFence(this.ctx, spec.owner)
-    const policy = this.ctx.sandboxPolicy.resolve({ session: spec.owner.session })
+    const cwd = spec.cwd ?? await this.ctx.workingDirectory.ensure(spec.owner, spec.signal)
+    const policy = { ...this.ctx.sandboxPolicy.resolve({ session: spec.owner.session }), processCwd: cwd }
     const argv = await spawnArgv(this.ctx, this.config, policy, spec.signal)
     spec.signal?.throwIfAborted()
     if (argv[0] === undefined) throw new SubprocessError('terminal-bash: sandbox returned empty argv', 'SUBPROCESS_INVALID_ARGV')
     const terminal = await this.spawnTerminal({
       argv,
-      cwd: spec.cwd ?? await this.ctx.workingDirectory.ensure(spec.owner, spec.signal),
+      cwd,
       env: childEnvironment(spec, this.config.shellDialect),
       rows: this.config.rows,
       cols: this.config.cols,

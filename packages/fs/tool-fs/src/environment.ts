@@ -8,7 +8,7 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 import type { EnvironmentRegistry } from '@deepseek-ai/dsh-environment'
-import type { FileSystem } from '@deepseek-ai/dsh-fs'
+import type { FileSystem, FsTarget } from '@deepseek-ai/dsh-fs'
 import type { EscalationEnvironment, SandboxExecutionPolicy } from '@deepseek-ai/dsh-sandbox'
 import { remoteSandboxPolicy } from '@deepseek-ai/dsh-sandbox'
 import { EnvironmentUnavailableError, type ToolEnvironmentTarget, type ToolExecution } from '@deepseek-ai/dsh-tools'
@@ -34,7 +34,36 @@ export interface CallFiles {
  * @returns `ctx.fs` with the Session's working directory.
  */
 export async function localFiles(ctx: Context, exec: ToolExecution): Promise<CallFiles> {
-  return { fs: ctx.fs, resolveOptions: await sessionResolveOptions(ctx, exec) }
+  const resolveOptions = await sessionResolveOptions(ctx, exec)
+  const accessRoot = ctx.workingDirectory.accessRoot
+  if (accessRoot === undefined) return { fs: ctx.fs, resolveOptions }
+  const source = ctx.fs
+  const checked = async (target: FsTarget, signal?: AbortSignal): Promise<FsTarget> =>
+    ctx.workingDirectory.assertTargetWithinRoot(target, signal)
+  const fs: FileOperations = {
+    resolve: (path, options) => ctx.workingDirectory.resolveWithinRoot(path, options),
+    processPath: target => source.processPath(target),
+    stat: async (target, signal) => source.stat(await checked(target, signal), signal),
+    lstat: async (path, options, signal) => {
+      const resolveOptions = signal === undefined ? { ...options } : { ...options, signal }
+      await ctx.workingDirectory.resolveWithinRoot(path, resolveOptions)
+      return source.lstat(path, options, signal)
+    },
+    readText: async (target, signal) => source.readText(await checked(target, signal), signal),
+    streamText: async (target, signal) => source.streamText(await checked(target, signal), signal),
+    readBytes: async (target, signal, maxBytes) => source.readBytes(await checked(target, signal), signal, maxBytes),
+    writeText: async (target, content, expected, signal, sandboxPolicy) =>
+      source.writeText(await checked(target, signal), content, expected, signal, sandboxPolicy),
+    editText: async (target, edit, expected, signal, sandboxPolicy) =>
+      source.editText(await checked(target, signal), edit, expected, signal, sandboxPolicy),
+    patchText: async (target, hunks, expected, signal, sandboxPolicy) =>
+      source.patchText(await checked(target, signal), hunks, expected, signal, sandboxPolicy),
+    deleteFile: async (target, expected, signal, sandboxPolicy) =>
+      source.deleteFile(await checked(target, signal), expected, signal, sandboxPolicy),
+    moveFile: async (sourceTarget, destination, options, signal, sandboxPolicy) =>
+      source.moveFile(await checked(sourceTarget, signal), await checked(destination, signal), options, signal, sandboxPolicy),
+  }
+  return { fs, resolveOptions }
 }
 
 
@@ -110,6 +139,9 @@ export class CallFileSelection {
   async files(exec: ToolExecution): Promise<CallFiles> {
     const target = exec.environment
     if (target === undefined) return localFiles(this.ctx, exec)
+    if (this.ctx.workingDirectory.accessRoot !== undefined) {
+      throw new Error('file tools cannot target a remote filesystem while the global directory boundary is active')
+    }
     if (this.environment === undefined) throw new EnvironmentUnavailableError(target.id)
     const { environments, files } = this.environment
     return {

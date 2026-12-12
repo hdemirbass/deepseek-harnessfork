@@ -14,6 +14,7 @@ import type { SandboxExecutionPolicy } from '@deepseek-ai/dsh-sandbox'
 import type { SandboxPolicyService } from '@deepseek-ai/dsh-sandbox-policy'
 import { ToolArgsError, defineTool } from '@deepseek-ai/dsh-tools'
 import type { ToolCallView, ToolRunContext } from '@deepseek-ai/dsh-tools'
+import type {} from '@deepseek-ai/dsh-working-directory'
 
 const TRUNCATED_MESSAGE = '<response clipped><NOTE>To save on context only part of this file has been shown to you. You should retry this tool after you have searched inside the file with `grep -n` in order to find the line numbers of what you are looking for.</NOTE>'
 
@@ -96,7 +97,7 @@ async function resolveTarget(
   if (!isAbsolute(path)) {
     throw new ToolArgsError([`The path ${path} is not an absolute path, it should start with \`/\`. Maybe you meant /${path}?`])
   }
-  return ctx.fs.resolve(path, { signal })
+  return ctx.workingDirectory.resolveWithinRoot(path, { signal })
 }
 
 async function statExisting(
@@ -197,10 +198,11 @@ async function listDirectory(
       !candidate.name.startsWith('.')
       && candidate.name !== 'node_modules'
       && candidate.name !== '__pycache__')) {
+      const target = await ctx.workingDirectory.assertTargetWithinRoot(entry.target, exec.signal)
       const type = entry.type === 'directory' ? 'd' : entry.type === 'file' ? 'f' : '?'
-      rows.push(`${type}\t${entry.target.displayPath}`)
+      rows.push(`${type}\t${target.displayPath}`)
       if (entry.type === 'directory' && depth < 2) {
-        rows.push(...await visit(entry.target, depth + 1))
+        rows.push(...await visit(target, depth + 1))
       }
     }
     return rows

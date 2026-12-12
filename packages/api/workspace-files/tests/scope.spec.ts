@@ -71,6 +71,36 @@ describe('Workspace Files Session scope lookup', () => {
     }
   })
 
+  it('uses the selected global root for both live and cold Session scopes', async () => {
+    const liveId = brandString<SessionId>('global-live')
+    const coldId = brandString<SessionId>('global-cold')
+    const globalRoot = resolve('selected-global-workspace')
+    const sessionRoot = resolve('session-specific-workspace')
+    const ctx = new Context()
+    ctx.provide('fs', {} as never)
+    ctx.provide('workingDirectory', { accessRoot: globalRoot } as never)
+    ctx.provide('sandboxPolicy', {
+      workspaceRoot: resolve('fallback-workspace'),
+      resolve: () => ({ mode: 'workspace-write', workspaceRoot: sessionRoot }),
+    } as never)
+    ctx.provide('sessionPersistence', {
+      stat: async (id: SessionId) => id === coldId ? { header: header(coldId, sessionRoot) } : undefined,
+    } as never)
+    const sessions = await ctx.plugin(SessionStore)
+    await ctx.plugin(MemorySessionDataService)
+    const typert = await ctx.plugin(TypertRegistry)
+    const workspaceFiles = await ctx.plugin(WorkspaceFiles, CAPS)
+    try {
+      await createLiveSession(ctx, { id: liveId, meta: { cwd: sessionRoot, origin: 'subagent' } })
+      await expect(ctx.workspaceFiles.scopeOf(liveId)).resolves.toEqual({ sessionId: liveId, workspaceRoot: globalRoot })
+      await expect(ctx.workspaceFiles.scopeOf(coldId)).resolves.toEqual({ sessionId: coldId, workspaceRoot: globalRoot })
+    } finally {
+      await workspaceFiles.dispose()
+      await sessions.dispose()
+      await typert.dispose()
+    }
+  })
+
   it('uses live or stored headers without an Agent and leaves with its plugin', async () => {
     const liveId = brandString<SessionId>('live-subagent')
     const coldId = brandString<SessionId>('cold-subagent')

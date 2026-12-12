@@ -5,9 +5,20 @@
  * @module @deepseek-ai/dsh-sandbox-local/profiles
  */
 
+import { existsSync, realpathSync } from 'node:fs'
+import { dirname } from 'node:path'
 import { grantArgs as landlockGrantArgs } from '@deepseek-ai/node-addon-system/landlock-run'
-import { workspaceWritableRoots, writableRoots } from '@deepseek-ai/dsh-sandbox'
+import { canonicalPath, workspaceWritableRoots, writableRoots } from '@deepseek-ai/dsh-sandbox'
 import type { SandboxPolicy } from '@deepseek-ai/dsh-sandbox'
+
+/** Host runtime trees required to execute ordinary Linux commands under a narrow read allow-list. */
+function runtimeReadRoots(policy?: SandboxPolicy): string[] {
+  const candidates = process.platform === 'darwin'
+    ? ['/System', '/usr', '/bin', '/sbin', '/Library/Apple/System/Library', '/opt/homebrew']
+    : ['/usr', '/bin', '/sbin', '/lib', '/lib64', '/etc']
+  if (policy?.processExecutable !== undefined) candidates.push(dirname(policy.processExecutable))
+  return [...new Set(candidates.filter(existsSync).map(path => realpathSync.native(path)))]
+}
 
 /**
  * Build the Landlock launcher grants for one file-effect policy.
@@ -16,6 +27,13 @@ import type { SandboxPolicy } from '@deepseek-ai/dsh-sandbox'
  */
 export function landlockProfileArgs(policy: SandboxPolicy): string[] {
   const readWrite = ['/dev/null']
+  if (policy.accessRoot !== undefined) {
+    const root = canonicalPath(policy.accessRoot)
+    const readOnly = runtimeReadRoots(policy).filter(path => path !== root)
+    if (policy.mode === 'read-only') readOnly.push(root)
+    else readWrite.push(root)
+    return landlockGrantArgs({ readOnly, readWrite })
+  }
   if (policy.mode === 'workspace-write') {
     readWrite.push('/tmp', ...workspaceWritableRoots(policy))
   }
@@ -38,7 +56,13 @@ function sbplString(path: string): string {
  * @returns sandbox-exec arguments before the trailing separator and command argv.
  */
 export function seatbeltProfileArgs(policy: SandboxPolicy): string[] {
-  const forms = ['(version 1)', '(allow default)', '(deny file-write*)', `(allow file-write* (literal ${sbplString('/dev/null')}))`]
+  const forms = ['(version 1)', '(allow default)']
+  if (policy.accessRoot !== undefined) {
+    const readable = [...new Set([canonicalPath(policy.accessRoot), ...runtimeReadRoots(policy)])]
+    forms.push('(deny file-read*)')
+    forms.push(`(allow file-read* ${readable.map(root => `(subpath ${sbplString(root)})`).join(' ')})`)
+  }
+  forms.push('(deny file-write*)', `(allow file-write* (literal ${sbplString('/dev/null')}))`)
   const roots = writableRoots(policy)
   if (roots.length > 0) {
     forms.push(`(allow file-write* ${roots.map(root => `(subpath ${sbplString(root)})`).join(' ')})`)

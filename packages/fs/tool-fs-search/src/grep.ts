@@ -17,7 +17,7 @@ import type { GenericCallView, SearchResultView, ToolResult } from '@deepseek-ai
 import type { RetainedItems } from '@deepseek-ai/dsh-output-retention'
 import type { SpillRef } from '@deepseek-ai/dsh-spill'
 import type { GrepMatch } from './search-core.ts'
-import { SearchError, previewLine, retainGrepMatches, runRipgrep, toWorkdirRelative, trySaveFormattedResult } from './search-core.ts'
+import { resolveSearchPath, SearchError, previewLine, retainGrepMatches, runRipgrep, toWorkdirRelative, trySaveFormattedResult } from './search-core.ts'
 import { grepSearchMeta, searchViewFromMeta } from './presentation.ts'
 import { acceptedDirectCallValue } from './direct-call.ts'
 import { createEnvironmentSearch } from './environment.ts'
@@ -323,7 +323,16 @@ export function applyGrepTool(ctx: Context, caps: GrepToolCaps): void {
     },
     async execute(args, exec) {
       const input = parseGrepArgs(args)
-      const argv = buildGrepCommand(input)
+      if (ctx.workingDirectory.accessRoot !== undefined && exec.environment !== undefined) {
+        throw new SearchError('search in a remote filesystem cannot enforce the selected global directory', 'SEARCH_FAILED')
+      }
+      const resolved = exec.environment === undefined
+        ? await resolveSearchPath(ctx, exec, input.path)
+        : undefined
+      const searchInput = resolved === undefined || input.path === undefined || resolved.path === undefined
+        ? input
+        : { ...input, path: resolved.path }
+      const argv = buildGrepCommand(searchInput)
       const run = exec.environment === undefined
         ? await runRipgrep(ctx, exec, 'grep', argv, caps.rawOutputMaxBytes, caps.graceMs, caps.stderrMaxBytes)
         : await searchEnvironment(exec, exec.environment, 'grep', argv, caps.rawOutputMaxBytes)

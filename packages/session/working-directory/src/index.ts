@@ -8,6 +8,7 @@ import { Context, Service } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import { z as zod } from 'zod'
 import type { Agent } from '@deepseek-ai/dsh-agent'
+import type { FsTarget } from '@deepseek-ai/dsh-fs'
 import type {} from '@deepseek-ai/dsh-fs'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import type { Session } from '@deepseek-ai/dsh-session'
@@ -89,6 +90,8 @@ declare module '@deepseek-ai/dsh-session/types' {
 export interface Config {
   /** Absolute execution-world fallback directory; omitted values use the launch directory. */
   defaultDirectory?: string
+  /** Make `defaultDirectory` the one global root for every Session and its model filesystem access. */
+  globalDirectory?: boolean
 }
 
 /**
@@ -104,10 +107,14 @@ export class WorkingDirectoryService extends Service {
 
   static Config: z<Config> = z.object({
     defaultDirectory: z.string(),
+    globalDirectory: z.boolean().default(false),
   })
 
   /** Absolute deployment fallback for Sessions with no recorded original directory. */
   readonly defaultDirectory: string
+  /** Whether every Session shares the selected global directory as its access root and current directory. */
+  readonly globalDirectory: boolean
+  private selectedDirectory: string
   private readonly pending = new WeakMap<Session, Promise<void>>()
   private readonly operations = new Set<Promise<unknown>>()
   private readonly lifecycle = new AbortController()
@@ -118,8 +125,10 @@ export class WorkingDirectoryService extends Service {
   constructor(ctx: Context, config: Config) {
     super(ctx, 'workingDirectory')
     const directory = config.defaultDirectory ?? process.cwd()
-    if (!isAbsolute(directory)) throw new Error('working-directory: defaultDirectory must be absolute')
+    if (!isAbsolute(directory) || directory.includes('\0')) throw new Error('working-directory: defaultDirectory must be an absolute path without NUL bytes')
     this.defaultDirectory = directory
+    this.selectedDirectory = directory
+    this.globalDirectory = config.globalDirectory ?? false
   }
 
   protected async [Service.init](): Promise<void> {
@@ -131,7 +140,8 @@ export class WorkingDirectoryService extends Service {
       stateSchema: directorySchema,
       init: header => header.cwd ?? null,
       apply: (state, event) => event.type === 'workspace-root/change' ? event.data.cwd : state,
-      wire: { viewSchema: directorySchema, view: state => state },
+      // Session history remains intact, but the Desktop's global selection is the current value for every open Session.
+      wire: { viewSchema: directorySchema, view: state => this.globalDirectory ? this.selectedDirectory : state },
     })
     const environmentSchema = zod.object({ id: zod.string().min(1), cwd: zod.string() }).nullable()
     this.environmentProjectionHandle = await ctx.sessionProjections.register({
@@ -146,7 +156,8 @@ export class WorkingDirectoryService extends Service {
         return state?.id === environment.id && state.cwd === environment.cwd ? state : { id: environment.id, cwd: environment.cwd }
       },
       // `apply` keeps the state's reference while the selection is unchanged, so the view publishes only real changes.
-      wire: { viewSchema: environmentSchema, view: state => state, summary: false },
+      // A global local root cannot inherit a per-Session remote environment selection.
+      wire: { viewSchema: environmentSchema, view: state => this.globalDirectory ? null : state, summary: false },
     })
     ctx.systemPrompt.context({
       name: 'working-directory:current',
@@ -183,7 +194,12 @@ export class WorkingDirectoryService extends Service {
    * default when none is recorded.
    */
   get(session: Session): string {
-    return this.workingDirectoryProjectionHandle.stateOf(session) ?? this.defaultDirectory
+    return this.globalDirectory ? this.selectedDirectory : this.workingDirectoryProjectionHandle.stateOf(session) ?? this.defaultDirectory
+  }
+
+  /** The selected directory that bounds every Session, or undefined for per-Session mode. */
+  get accessRoot(): string | undefined {
+    return this.globalDirectory ? this.selectedDirectory : undefined
   }
 
   /**
@@ -194,7 +210,47 @@ export class WorkingDirectoryService extends Service {
    *   selected.
    */
   environment(session: Session): { readonly id: string; readonly cwd: string } | undefined {
-    return this.environmentProjectionHandle.stateOf(session) ?? undefined
+    return this.globalDirectory ? undefined : this.environmentProjectionHandle.stateOf(session) ?? undefined
+  }
+
+  /**
+   * Resolve a model-supplied path and enforce the selected global root when enabled.
+   * @param path - model-supplied path.
+   * @param options - relative-path base and cancellation.
+   * @returns the resolved target, or a structured refusal when it escapes the root.
+   */
+  async resolveWithinRoot(path: string, options: { cwd?: string; signal?: AbortSignal } = {}): Promise<FsTarget> {
+    const target = await this.ctx.fs.resolve(path, options)
+    return this.assertTargetWithinRoot(target, options.signal)
+  }
+
+  /**
+   * Re-resolve and verify a filesystem target against the selected global root.
+   * @param target - target previously resolved by this provider.
+   * @param signal - cancellation for the checks.
+   * @returns a fresh target after verifying containment.
+   * @throws WorkingDirectoryError when the selected root is unavailable or the path is outside it.
+   */
+  async assertTargetWithinRoot(target: FsTarget, signal?: AbortSignal): Promise<FsTarget> {
+    const root = this.accessRoot
+    if (root === undefined) return target
+    const resolveOptions = signal === undefined ? {} : { signal }
+    const rootTarget = await this.ctx.fs.resolve(root, resolveOptions)
+    const rootInfo = await this.ctx.fs.stat(rootTarget, signal)
+    if (rootInfo?.type !== 'directory') {
+      throw new WorkingDirectoryError(
+        `working-directory: selected global directory is unavailable: ${JSON.stringify(root)}; choose another directory in settings`,
+        'WORKING_DIRECTORY_UNAVAILABLE',
+      )
+    }
+    const fresh = await this.ctx.fs.resolve(this.ctx.fs.processPath(target), resolveOptions)
+    if (!this.ctx.fs.contains(rootTarget, fresh)) {
+      throw new WorkingDirectoryError(
+        `working-directory: path is outside the selected global directory: ${JSON.stringify(target.displayPath)}`,
+        'WORKING_DIRECTORY_OUTSIDE_ROOT',
+      )
+    }
+    return fresh
   }
 
   /**
@@ -209,6 +265,16 @@ export class WorkingDirectoryService extends Service {
   ensure(agent: Agent, signal?: AbortSignal): Promise<string> {
     return this.serialize(agent, signal, control => this.ctx.waterfall('working-directory/access', { agent, path: null, signal: control }, async () => {
       const current = this.get(agent.session)
+      if (this.globalDirectory) {
+        const selected = await this.directory(current, current, control, () => new WorkingDirectoryError(
+          `working-directory: selected global directory is unavailable: ${JSON.stringify(current)}; choose another directory in settings`,
+          'WORKING_DIRECTORY_UNAVAILABLE',
+        ))
+        control.throwIfAborted()
+        agent.ctx.fiber.assertActive()
+        this.selectedDirectory = selected
+        return selected
+      }
       const target = await this.ctx.fs.resolve(current, { signal: control })
       const info = await this.ctx.fs.stat(target, control)
       control.throwIfAborted()
@@ -246,6 +312,12 @@ export class WorkingDirectoryService extends Service {
     return this.serialize(agent, signal, control => this.ctx.waterfall('working-directory/access', { agent, path, signal: control }, async () => {
       if (path.length === 0) throw new WorkingDirectoryError('working-directory: path must not be empty', 'WORKING_DIRECTORY_INVALID')
       const directory = await this.directory(path, this.get(agent.session), control)
+      if (this.globalDirectory && directory !== this.selectedDirectory) {
+        throw new WorkingDirectoryError(
+          `working-directory: the application directory is global; choose a different directory in settings`,
+          'WORKING_DIRECTORY_INVALID',
+        )
+      }
       this.commit(agent, directory, false, control)
       return directory
     }))

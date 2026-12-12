@@ -8,10 +8,10 @@
  * a controllable Peer; the filesystem is real.
  */
 
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { connect } from 'node:net'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
@@ -50,6 +50,47 @@ afterEach(async () => {
 /** PATH-resolution fake answering from a fixed name-to-path table. */
 function pathTable(entries: Record<string, string> = {}): (name: string) => Promise<string | null> {
   return name => Promise.resolve(entries[name] ?? null)
+}
+
+/** Mount a route-level working-directory fixture with canonical local path resolution. */
+async function provideSelectedRoot(selectedRoot: string) {
+  if (context === undefined) throw new Error('fixture context is not booted')
+  const fsStat = vi.fn(async (target: { targetKey: string }) => {
+    try {
+      const info = await stat(target.targetKey)
+      return { type: info.isDirectory() ? 'directory' : 'file' }
+    } catch {
+      return undefined
+    }
+  })
+  context.provide('fs', {
+    stat: fsStat,
+    processPath: (target: { targetKey: string }) => target.targetKey,
+  } as never)
+  context.provide('workingDirectory', {
+    accessRoot: selectedRoot,
+    resolveWithinRoot: async (path: string) => {
+      let rootPath: string
+      try {
+        rootPath = await realpath(selectedRoot)
+      } catch {
+        throw Object.assign(new Error('selected root is unavailable'), { code: 'WORKING_DIRECTORY_UNAVAILABLE' })
+      }
+      let targetPath: string
+      try {
+        targetPath = await realpath(path)
+      } catch {
+        // Like LocalFileSystem.resolve, keep a normalized identity for a missing path.
+        targetPath = resolve(path)
+      }
+      const fromRoot = relative(rootPath, targetPath)
+      if (fromRoot === '..' || fromRoot.startsWith(`..${sep}`) || isAbsolute(fromRoot)) {
+        throw Object.assign(new Error('path is outside selected root'), { code: 'WORKING_DIRECTORY_OUTSIDE_ROOT' })
+      }
+      return { displayPath: path, targetKey: targetPath }
+    },
+  } as never)
+  return fsStat
 }
 
 /** Boot webserver + open-in-app rows through the real Loader. */
@@ -339,6 +380,80 @@ describe('open-in-app host routes (real Loader composition)', () => {
       // The unresolved entry also stops serving an icon.
       expect((await fetch(`${base}/open-in-app/icon/cursor`)).status).toBe(404)
       expect((await openCursor()).status).toBe(400)
+    } finally {
+      await rm(home, { recursive: true, force: true })
+    }
+  })
+
+  it.skipIf(process.platform === 'win32')('confines native directory launches to the selected global root, including symlinks', async () => {
+    const launches: string[][] = []
+    const home = await mkdtemp(join(tmpdir(), 'dsh-open-in-app-home-'))
+    await cursorBundle(home)
+    darwinFixture(home, launches)
+    const base = await boot()
+    try {
+      if (root === undefined) throw new Error('fixture root was not created')
+      const workspace = join(root, 'workspace')
+      const nested = join(workspace, 'nested')
+      const outside = join(root, 'outside')
+      await Promise.all([mkdir(nested, { recursive: true }), mkdir(outside, { recursive: true })])
+      const inRootAlias = join(workspace, 'inside-link')
+      const outsideAlias = join(workspace, 'outside-link')
+      await symlink(nested, inRootAlias, 'dir')
+      await symlink(outside, outsideAlias, 'dir')
+      const fsStat = await provideSelectedRoot(workspace)
+
+      const post = (path: string): Promise<Response> => fetch(`${base}/open-in-app/open`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ app: 'cursor', path }),
+      })
+      const allowed = await post(inRootAlias)
+      expect(allowed.status).toBe(200)
+      expect(launches).toEqual([[
+        'open', '-a', join(home, 'Applications', 'Cursor.app'), await realpath(nested),
+      ]])
+
+      const denied = await post(outsideAlias)
+      expect(denied.status).toBe(403)
+      expect(await denied.json()).toEqual({
+        code: 'outside-workspace', message: 'path is outside the selected workspace root',
+      })
+      expect(fsStat).toHaveBeenCalledTimes(1)
+      expect(launches).toHaveLength(1)
+    } finally {
+      await rm(home, { recursive: true, force: true })
+    }
+  })
+
+  it('fails closed when the selected global root is unavailable', async () => {
+    const launches: string[][] = []
+    const home = await mkdtemp(join(tmpdir(), 'dsh-open-in-app-home-'))
+    await cursorBundle(home)
+    darwinFixture(home, launches)
+    const base = await boot()
+    try {
+      if (root === undefined || context === undefined) throw new Error('fixture was not booted')
+      const missingRoot = join(root, 'missing-workspace')
+      const fsStat = vi.fn()
+      context.provide('fs', { stat: fsStat, processPath: vi.fn() } as never)
+      context.provide('workingDirectory', {
+        accessRoot: missingRoot,
+        resolveWithinRoot: async () => {
+          throw Object.assign(new Error('selected root is unavailable'), { code: 'WORKING_DIRECTORY_UNAVAILABLE' })
+        },
+      } as never)
+      const open = await fetch(`${base}/open-in-app/open`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ app: 'cursor', path: join(missingRoot, 'project') }),
+      })
+      expect(open.status).toBe(503)
+      expect(await open.json()).toEqual({
+        code: 'workspace-unavailable', message: 'the selected workspace root is unavailable',
+      })
+      expect(fsStat).not.toHaveBeenCalled()
+      expect(launches).toEqual([])
     } finally {
       await rm(home, { recursive: true, force: true })
     }
