@@ -1,5 +1,5 @@
 /** Native split-screen character stage with Single and Dual-Tutor modes. */
-import { useCallback, useMemo, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import type { ReactNode, SyntheticEvent } from 'react'
 import { Button, Input, Pill, SegmentedTabs } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { SegmentedTab } from '@deepseek-ai/dsh-client-ui-primitives/client'
@@ -24,12 +24,15 @@ export interface StudyStageViewInjected {
 
 type StudyMode = 'single' | 'dual'
 type ProductLanguage = 'en' | 'tr'
+interface VoiceStageState { readonly personaId: string; readonly mood: TutorMood; readonly speaking: boolean }
+type VoiceStageEvent = CustomEvent<VoiceStageState>
 export type StudyStageTranslate = PropsLocale<'studyStage'>['t']
 
 /** One persona card; its PNG slot falls back to the bundled SVG placeholder. */
-function CharacterCard({ persona, mood, language, t, onSpriteError }: {
+function CharacterCard({ persona, mood, speaking, language, t, onSpriteError }: {
   readonly persona: CharacterPersona
   readonly mood: TutorMood
+  readonly speaking: boolean
   readonly language: ProductLanguage
   readonly t: StudyStageTranslate
   readonly onSpriteError: (event: SyntheticEvent<HTMLImageElement>, fallbackUrl: string) => void
@@ -37,7 +40,7 @@ function CharacterCard({ persona, mood, language, t, onSpriteError }: {
   const sprite = resolveCharacterSprite(persona, mood, CHARACTER_FALLBACK_SPRITES)
   const moodKey = `mood.${mood}` as StudyStageKey
   return (
-    <section className={css.card} data-persona={persona.id} data-mood={mood}>
+    <section className={css.card} data-persona={persona.id} data-mood={mood} data-speaking={speaking}>
       <div className={css.body}>
         <img
           className={css.sprite}
@@ -64,6 +67,16 @@ export function StudyStageView({ replies, locale, workspaceFiles, sessionId, inp
   & PropsLocale<'studyStage'>): ReactNode {
   const [mode, setMode] = useState<StudyMode>('single')
   const [focus, setFocus] = useState('')
+  const [voiceState, setVoiceState] = useState<VoiceStageState | undefined>()
+  useEffect(() => {
+    const onVoiceState = (event: Event): void => {
+      const detail = (event as VoiceStageEvent).detail
+      if (detail && typeof detail.personaId === 'string' && ['happy', 'thinking', 'explaining', 'surprised'].includes(detail.mood)
+        && typeof detail.speaking === 'boolean') setVoiceState(detail)
+    }
+    document.addEventListener('dsh-study-stage:voice-state', onVoiceState)
+    return () => document.removeEventListener('dsh-study-stage:voice-state', onVoiceState)
+  }, [])
 
   const subscribeReplies = useCallback((listener: () => void) => replies.subscribe(listener), [replies])
   const getReplies = useCallback(() => replies.getSnapshot(), [replies])
@@ -83,6 +96,10 @@ export function StudyStageView({ replies, locale, workspaceFiles, sessionId, inp
   const stagePersonas = mode === 'dual' ? dualPersonas : [singlePersona]
   const latestReply = parsedReplies.at(-1)
   const mood: TutorMood = latestReply?.mood ?? 'happy'
+  const stageMood = (persona: CharacterPersona, index: number): TutorMood => {
+    if (voiceState?.personaId === persona.id) return voiceState.mood
+    return mode === 'dual' && index === 1 ? 'thinking' : mood
+  }
 
   const modeItems = useMemo<readonly [SegmentedTab<StudyMode>, ...SegmentedTab<StudyMode>[]]>(() => [
     { value: 'single', label: t('mode.single'), id: 'study-stage-single', panelId: 'study-stage-single-panel' },
@@ -128,7 +145,8 @@ export function StudyStageView({ replies, locale, workspaceFiles, sessionId, inp
             <CharacterCard
               key={persona.id}
               persona={persona}
-              mood={mode === 'dual' && index === 1 ? 'thinking' : mood}
+              mood={stageMood(persona, index)}
+              speaking={voiceState?.personaId === persona.id && voiceState.speaking}
               language={language}
               t={t}
               onSpriteError={onSpriteError}
