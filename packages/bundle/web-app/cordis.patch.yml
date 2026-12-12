@@ -574,6 +574,14 @@
     - id: ui-trajectory
       name: '@deepseek-ai/dsh-client-ui-trajectory'
 
+    # Product study stage: Socratic prompt section, original character pack,
+    # and a native split-screen Conversation View.
+    - id: study-stage
+      name: '@deepseek-ai/dsh-study-stage'
+
+    - id: ui-study-stage
+      name: '@deepseek-ai/dsh-client-ui-study-stage'
+
 # ── the agent plane moves behind agent presets ─────────────────────────────
 #
 # Every row below composes what ONE agent contributes to the host registries:
@@ -630,6 +638,18 @@
 
 - id: skill-filesystem
   disabled: true
+
+# Default Socratic tutoring skills (en/tr) ship with the study-stage package.
+# Presets mount `tool-skill`; this provider adds the global skill layer.
+- insert:
+    - id: study-stage-skills
+      name: '@deepseek-ai/dsh-skill-filesystem'
+      config:
+        providerName: study-stage
+        includeDefaultRoots: false
+        watch: false
+        customSkillDirs:
+          - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-study-stage/package.json')), 'skills')
 
 - id: tool-skill
   disabled: true

@@ -1,0 +1,63 @@
+{
+  "id": "hdemirbassstudyclub-default-pack",
+  "version": 1,
+  "moods": ["happy", "thinking", "explaining", "surprised"],
+  "defaultSingle": "lina",
+  "defaultDual": ["lina", "mert"],
+  "personas": [
+    {
+      "id": "lina",
+      "name": { "en": "Lina", "tr": "Lina" },
+      "role": { "en": "Intuition guide", "tr": "Sezgi rehberi" },
+      "description": {
+        "en": "Explains the shape of an idea with gentle hints and concrete analogies.",
+        "tr": "Bir fikrin ana hatlarını nazik ipuçları ve somut benzetmelerle anlatır."
+      },
+      "accent": "#6C8AE4",
+      "live2d": "characters/models/lina.model3.json",
+      "fallbackSvg": "characters/sprites/lina-happy.svg",
+      "sprites": {
+        "happy": "characters/sprites/lina-happy.png",
+        "thinking": "characters/sprites/lina-thinking.png",
+        "explaining": "characters/sprites/lina-explaining.png",
+        "surprised": "characters/sprites/lina-surprised.png"
+      }
+    },
+    {
+      "id": "mert",
+      "name": { "en": "Mert", "tr": "Mert" },
+      "role": { "en": "Detail challenger", "tr": "Ayrıntı sorgulayıcısı" },
+      "description": {
+        "en": "Adds precise details, checks assumptions, and asks one challenging question.",
+        "tr": "Kesin ayrıntıları ekler, varsayımları sınar ve bir zorlayıcı soru sorar."
+      },
+      "accent": "#D98A5F",
+      "live2d": "characters/models/mert.model3.json",
+      "fallbackSvg": "characters/sprites/mert-happy.svg",
+      "sprites": {
+        "happy": "characters/sprites/mert-happy.png",
+        "thinking": "characters/sprites/mert-thinking.png",
+        "explaining": "characters/sprites/mert-explaining.png",
+        "surprised": "characters/sprites/mert-surprised.png"
+      }
+    },
+    {
+      "id": "ada",
+      "name": { "en": "Ada", "tr": "Ada" },
+      "role": { "en": "Socratic mentor", "tr": "Sokratik mentör" },
+      "description": {
+        "en": "Keeps the learner active with short, guided questions before any answer.",
+        "tr": "Yanıttan önce kısa, yönlendirici sorularla öğreneni etkin tutar."
+      },
+      "accent": "#72A98F",
+      "live2d": "characters/models/ada.model3.json",
+      "fallbackSvg": "characters/sprites/ada-happy.svg",
+      "sprites": {
+        "happy": "characters/sprites/ada-happy.png",
+        "thinking": "characters/sprites/ada-thinking.png",
+        "explaining": "characters/sprites/ada-explaining.png",
+        "surprised": "characters/sprites/ada-surprised.png"
+      }
+    }
+  ]
+}
