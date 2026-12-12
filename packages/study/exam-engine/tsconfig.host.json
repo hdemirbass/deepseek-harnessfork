@@ -5,7 +5,7 @@
   "references": [
     { "path": "../../../vendor/cordis" },
     { "path": "../../interaction/action-cards" },
-    { "path": "../../api/remote-access" },
+    { "path": "../../api/remote-access/tsconfig.host.json" },
     { "path": "../../core/session" },
     { "path": "../../core/system-prompt" },
     { "path": "../../storage/storage-domain" },
