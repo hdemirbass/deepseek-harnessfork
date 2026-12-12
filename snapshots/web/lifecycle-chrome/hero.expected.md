@@ -17,10 +17,10 @@
 - button "Account menu": More
 - banner:
   - button "Open right sidebar"
-- text: Into the Unknown Preview
+- text: Welcome to hdemirbassstudyclub Preview
 - button "Choose workspace": workspace
 - button "Standard mode"
-- textbox "Describe what you want to build, / commands, @ files or sessions":
+- textbox "Ask a question, explore a topic, or study with hdemirbassstudyclub":
   - paragraph
 - button "Add files or run commands"
 - 'button "Access mode, current: Workspace Write"': Workspace Write

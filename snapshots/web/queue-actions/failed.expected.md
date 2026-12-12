@@ -1,5 +1,5 @@
 - alert: Queue submission failed (session/agent-busy)
-- textbox "Message or run a task, / commands, @ files or sessions":
+- textbox "Ask a question or continue studying with hdemirbassstudyclub":
   - paragraph: Queue submission to retry
 - button "Add files or run commands"
 - 'button "Access mode, current: Workspace Write"': Workspace Write

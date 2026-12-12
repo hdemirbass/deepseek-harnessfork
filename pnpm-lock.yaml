@@ -1007,6 +1007,9 @@ importers:
       '@deepseek-ai/dsh-client-connection':
         specifier: workspace:*
         version: link:../../packages/client/connection
+      '@deepseek-ai/dsh-client-ui-study-stage':
+        specifier: workspace:*
+        version: link:../../packages/client/ui-study-stage
       '@deepseek-ai/dsh-deepseek-account':
         specifier: workspace:*
         version: link:../../packages/account/deepseek-account
@@ -1025,6 +1028,12 @@ importers:
       '@deepseek-ai/dsh-remote-config':
         specifier: workspace:*
         version: link:../../packages/boot/remote-config
+      '@deepseek-ai/dsh-study-stage':
+        specifier: workspace:*
+        version: link:../../packages/study/study-stage
+      '@deepseek-ai/dsh-voice-tutor':
+        specifier: workspace:*
+        version: link:../../packages/study/voice-tutor
       '@deepseek-ai/dsh-schedule':
         specifier: workspace:*
         version: link:../../packages/schedule/schedule

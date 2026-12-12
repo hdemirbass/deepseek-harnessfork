@@ -32,7 +32,10 @@
     "@deepseek-ai/dsh-workspace": "workspace:*",
     "@deepseek-ai/dsh-plugin-manager": "workspace:*",
     "@deepseek-ai/dsh-shared-texture": "workspace:*",
-    "@deepseek-ai/dsh-remote-config": "workspace:*"
+    "@deepseek-ai/dsh-remote-config": "workspace:*",
+    "@deepseek-ai/dsh-study-stage": "workspace:*",
+    "@deepseek-ai/dsh-client-ui-study-stage": "workspace:*",
+    "@deepseek-ai/dsh-voice-tutor": "workspace:*"
   },
   "devDependencies": {
     "ws": "^8.21.3",

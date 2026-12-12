@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest'
 import {
-  CONNECTOR_BUNDLES, EXPERIMENTAL_BUNDLES, HIDDEN_BUNDLES, MORE_BUNDLES, OFFICIAL_CONNECTOR_CATALOG,
+  CONNECTOR_BUNDLES, DESKTOP_HIDDEN_BUNDLES, EXPERIMENTAL_BUNDLES, HIDDEN_BUNDLES, MORE_BUNDLES, OFFICIAL_CONNECTOR_CATALOG,
   OFFICIAL_ON_DEMAND_CATALOG, ON_DEMAND_BUNDLES, OPTIONAL_BUNDLES, PROFILE_TEMPLATES,
 } from '../src/index.ts'
 
@@ -36,6 +36,17 @@ describe('Optional Office bundle', () => {
     expect(HIDDEN_BUNDLES.has(office)).toBe(false)
     for (const template of Object.values(PROFILE_TEMPLATES)) {
       expect(template.bundles).not.toContain(office)
+    }
+  })
+})
+
+describe('Desktop-only plugin visibility', () => {
+  it('hides DeepSeek-account voice experiments only in the Desktop Plugin list', () => {
+    const cloudVoice = ['@deepseek-ai/dsh-experimental-voice-input-bundle', '@deepseek-ai/dsh-read-aloud-bundle']
+    for (const name of cloudVoice) {
+      expect(DESKTOP_HIDDEN_BUNDLES.has(name)).toBe(true)
+      expect(HIDDEN_BUNDLES.has(name)).toBe(false)
+      expect(OPTIONAL_BUNDLES).toContain(name)
     }
   })
 })

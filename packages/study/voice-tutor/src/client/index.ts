@@ -12,7 +12,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-slots/client'
 import { en, NS, tr, zh, type VoiceTutorKey } from './locales.ts'
 import { VoiceCallActionCard, VoiceCallOverlay, VoiceCallTrigger, type VoiceCallTriggerInjected } from './VoiceCall.tsx'
 
-export const inject = ['slots', 'locale', 'sessions']
+export const inject = ['slots', 'locale', 'sessions', 'actionCards']
 
 declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap { voiceTutor: VoiceTutorKey }

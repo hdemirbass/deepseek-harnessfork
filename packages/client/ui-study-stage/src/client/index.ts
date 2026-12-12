@@ -23,7 +23,7 @@ export function apply(ctx: Context): void {
   ctx.slots.inject('conversation.view', () => ctx.slots.register({
     name: 'conversation.view',
     id: 'study-stage',
-    order: 20,
+    order: 1,
     locale: NS,
     label: () => t('view.studyStage'),
     inject: (sessionId: SessionId): StudyStageViewInjected => {
