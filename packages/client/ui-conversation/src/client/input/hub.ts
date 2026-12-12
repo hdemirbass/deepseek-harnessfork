@@ -42,6 +42,7 @@ interface InputTriggerServiceFace {
 /** Attachment-send face resolved lazily to keep hub/service construction acyclic. */
 interface ConversationAttachmentFace {
   readonly blocks: ComposerBlocks
+  createDrafts(sessionId: SessionId, files: readonly File[], uploadImages: boolean): readonly { readonly id: DraftAttachmentId }[]
   sendSession(
     session: SessionFace,
     text: string,
@@ -182,6 +183,16 @@ export class InputHub implements SessionInputResolver {
       defaultSink: (text, attachmentIds, mode, signal, accept) => this.sink(session, text, attachmentIds, mode, signal, accept),
       quoteRemoveLabel: () => this.t('quote.remove'),
       session: () => session.getSnapshot(),
+      addFiles: files => {
+        if (files.length === 0 || files.some(file => !['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(file.type))) return false
+        try {
+          const conversation = this.conversation()
+          const drafts = conversation.createDrafts(session.sessionId, files, session.getSnapshot().subagent === null)
+          if (shell.addAttachments(drafts.map(draft => draft.id))) return true
+          for (const draft of drafts) conversation.releaseDraftAttachment(draft.id)
+          return false
+        } catch { return false }
+      },
       composerBlock: () => this.conversation().blocks.storeFor(session.sessionId).getSnapshot(),
       steerQueue: () => { void this.steerQueue(session, shell) },
       commandAttachments: {

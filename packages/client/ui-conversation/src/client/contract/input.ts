@@ -297,6 +297,8 @@ export interface InputActions {
   persistDraft(): void
   /** Append ordered browser-owned attachment ids; busy admission phases refuse. */
   addAttachments(ids: readonly DraftAttachmentId[]): boolean
+  /** Register transient image files (for example a page crop) as draft attachments. */
+  addFiles?(files: readonly File[]): boolean
   /** Remove one browser-owned attachment id; busy admission phases refuse. */
   removeAttachment(id: DraftAttachmentId): void
   /** Drop ids whose browser-owned objects no longer exist. */
