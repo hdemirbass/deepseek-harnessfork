@@ -732,6 +732,7 @@
     { "path": "./apps/plugin-market-generator" },
     { "path": "./packages/shared-texture/shared-texture/tsconfig.host.json" },
     { "path": "./apps/desktop-host" },
+    { "path": "./packages/study/study-stage" },
     { "path": "./apps/desktop/tsconfig.host.json" }
   ]
 }
