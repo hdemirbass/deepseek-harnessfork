@@ -7,5 +7,5 @@
 
 ## Composer
 
-- textbox "Message or run a task, / commands, @ files or sessions":
+- textbox "Ask a question or continue studying with hdemirbassstudyclub":
   - paragraph: "Review this file next: example.txt"

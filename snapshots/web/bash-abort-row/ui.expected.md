@@ -19,7 +19,7 @@
 - button "Inspect"
 - text: Failed
 - 'button "Bash Error: tool call aborted before dispatch"'
-- textbox "Message or run a task, / commands, @ files or sessions"
+- textbox "Ask a question or continue studying with hdemirbassstudyclub"
 - button "Add files or run commands"
 - 'button "Access mode, current: Full access"': Full access
 - button "Select model, current DeepSeek-V4-Flash": DeepSeek-V4-Flash

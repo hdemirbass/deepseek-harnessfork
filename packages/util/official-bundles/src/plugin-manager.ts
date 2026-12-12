@@ -41,6 +41,12 @@ export const DESKTOP_ONLY_BUNDLES: ReadonlySet<string> = new Set([
   '@deepseek-ai/dsh-office-frame-forwarding-bundle',
 ])
 
+/** Cloud-account voice experiments stay available on Web but are hidden from the standalone study Desktop. */
+export const DESKTOP_HIDDEN_BUNDLES: ReadonlySet<string> = new Set([
+  '@deepseek-ai/dsh-experimental-voice-input-bundle',
+  '@deepseek-ai/dsh-read-aloud-bundle',
+])
+
 /**
  * The optional bundles the plugin manager's main and More lists rank first, in this order. {@link MORE_BUNDLES}, not
  * this list, decides whether a bundle appears on the main list.
