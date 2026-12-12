@@ -1001,6 +1001,9 @@ importers:
       '@deepseek-ai/dsh':
         specifier: workspace:*
         version: link:../cli
+      '@deepseek-ai/dsh-action-cards':
+        specifier: workspace:*
+        version: link:../../packages/interaction/action-cards
       '@deepseek-ai/dsh-agent':
         specifier: workspace:*
         version: link:../../packages/core/agent
@@ -1010,6 +1013,9 @@ importers:
       '@deepseek-ai/dsh-client-connection':
         specifier: workspace:*
         version: link:../../packages/client/connection
+      '@deepseek-ai/dsh-client-ui-action-cards':
+        specifier: workspace:*
+        version: link:../../packages/client/ui-action-cards
       '@deepseek-ai/dsh-client-ui-exam-engine':
         specifier: workspace:*
         version: link:../../packages/client/ui-exam-engine
@@ -1019,6 +1025,9 @@ importers:
       '@deepseek-ai/dsh-deepseek-account':
         specifier: workspace:*
         version: link:../../packages/account/deepseek-account
+      '@deepseek-ai/dsh-exam-engine':
+        specifier: workspace:*
+        version: link:../../packages/study/exam-engine
       '@deepseek-ai/dsh-host-authentication-desktop':
         specifier: workspace:*
         version: link:../../packages/host/authentication-desktop
@@ -3907,7 +3916,7 @@ importers:
         specifier: workspace:*
         version: link:../../deliverables/workspace-changes
       '@deepseek-ai/schemastery':
-        specifier: link:../../../vendor/schemastery
+        specifier: workspace:~
         version: link:../../../vendor/schemastery
       commander:
         specifier: ^15.0.0
