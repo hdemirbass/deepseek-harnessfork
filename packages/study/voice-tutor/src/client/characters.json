@@ -1,5 +1,0 @@
-{
-  "lina": { "label": { "en": "Lina", "tr": "Lina", "zh": "莉娜" }, "accent": "#6C8AE4", "openai": "nova", "fishAudio": "" },
-  "mert": { "label": { "en": "Mert", "tr": "Mert", "zh": "梅尔特" }, "accent": "#D98A5F", "openai": "onyx", "fishAudio": "" },
-  "ada": { "label": { "en": "Ada", "tr": "Ada", "zh": "阿达" }, "accent": "#72A98F", "openai": "shimmer", "fishAudio": "" }
-}

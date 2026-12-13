@@ -66,6 +66,8 @@ export function apply(ctx: ClientContext): void {
       return panel.id === candidate.id && panel.order === candidate.order && panel.label === candidate.label
     })) return
     panels.set(next)
+    // Keep student-facing navigation focused. Registered feature/developer panels remain available from Advanced.
+    for (const panel of next) if (panel.id !== 'plugins') panelPins.setPinned(panel.id, false)
   }
   ctx.effect(() => ctx.slots.subscribe('sidebar.panellist', syncPanels), 'ui-sidebar: panel entries')
   ctx.effect(() => ctx.locale.subscribe(syncPanels), 'ui-sidebar: panel labels')

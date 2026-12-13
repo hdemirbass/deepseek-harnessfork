@@ -5,16 +5,15 @@ import type { TokenSpan } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { Button, Input, Modal, Pill, SegmentedTabs } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { SegmentedTab } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { ActionCardBodyProps } from '@deepseek-ai/dsh-client-ui-action-cards/client'
-import characters from './characters.json'
 import { playAudioBlob, speakLocally, synthesizeRemote, transcribeWhisper } from './adapters.ts'
-import { NS, type VoiceTutorKey } from './locales.ts'
+import { NS } from './locales.ts'
 import { voiceCallStore, type VoiceReplySource } from './store.ts'
 import css from './VoiceCall.module.css'
 
 export interface VoiceCallTriggerInjected { readonly replies: VoiceReplySource }
 type TriggerProps = PropsRuntime<'conversation.input.activity'> & PropsLocale<typeof NS> & InjectFace<VoiceCallTriggerInjected>
 type OverlayProps = PropsRuntime<'shell.overlay'> & PropsLocale<typeof NS>
-type PersonaId = keyof typeof characters
+type PersonaId = string
 type Mood = 'happy' | 'thinking' | 'explaining' | 'surprised'
 type SttMode = 'whisper' | 'browser'
 type TtsMode = 'fish' | 'openai' | 'browser'
@@ -28,7 +27,7 @@ interface VoiceSettings {
   readonly ttsEndpoint: string
   readonly ttsModel: string
   readonly personaId: PersonaId
-  readonly voiceIds: Readonly<Record<PersonaId, Readonly<Record<VoiceKey, string>>>>
+  readonly voiceIds: Readonly<Record<string, Partial<Record<VoiceKey, string>>>>
   readonly callMode: CallMode
 }
 interface Capture { readonly recorder: MediaRecorder; readonly stream: MediaStream; readonly chunks: BlobPart[]; readonly insertion: TokenSpan }
@@ -46,16 +45,24 @@ interface RecognitionLike {
 type RecognitionCtor = new () => RecognitionLike
 interface LatestReply { readonly text: string; readonly mood: Mood }
 
-const personaIds = ['lina', 'mert', 'ada'] as const satisfies readonly PersonaId[]
-const personaKeys = { lina: 'personaLina', mert: 'personaMert', ada: 'personaAda' } as const satisfies Record<PersonaId, VoiceTutorKey>
+interface VoiceCharacter { readonly id: string; readonly name: string; readonly avatar?: string; readonly moods?: Partial<Record<Mood, string>>; readonly voiceId?: string }
+function charactersFromAppData(): readonly VoiceCharacter[] {
+  try {
+    const value = JSON.parse(localStorage.getItem('characters/library.v1') ?? 'null') as { characters?: VoiceCharacter[] } | null
+    const characters = value?.characters?.filter(item => typeof item?.id === 'string' && typeof item.name === 'string') ?? []
+    return characters.length ? characters : [{ id: 'study-guide', name: 'Study Guide' }]
+  } catch { return [{ id: 'study-guide', name: 'Study Guide' }] }
+}
+function selectedCharacterIdFromAppData(): string {
+  try {
+    const value = JSON.parse(localStorage.getItem('characters/library.v1') ?? 'null') as { characters?: VoiceCharacter[]; selectedId?: string } | null
+    return value?.characters?.some(character => character.id === value.selectedId) ? value.selectedId! : 'study-guide'
+  } catch { return 'study-guide' }
+}
 const defaults: VoiceSettings = {
   sttMode: 'whisper', ttsMode: 'browser', sttEndpoint: 'https://api.openai.com/v1/audio/transcriptions', sttModel: 'whisper-1',
-  ttsEndpoint: 'https://api.openai.com/v1/audio/speech', ttsModel: 'tts-1', personaId: 'lina', callMode: 'hold',
-  voiceIds: {
-    lina: { openai: characters.lina.openai, fish: characters.lina.fishAudio },
-    mert: { openai: characters.mert.openai, fish: characters.mert.fishAudio },
-    ada: { openai: characters.ada.openai, fish: characters.ada.fishAudio },
-  },
+  ttsEndpoint: 'https://api.openai.com/v1/audio/speech', ttsModel: 'tts-1', personaId: selectedCharacterIdFromAppData(), callMode: 'hold',
+  voiceIds: { 'study-guide': { openai: 'alloy', fish: '' } },
 }
 const settingsKey = 'dsh.voice-tutor.settings.v1'
 const emptyEvents = { entries: [] as readonly unknown[] }
@@ -64,16 +71,14 @@ function loadSettings(): VoiceSettings {
   try {
     const value = JSON.parse(localStorage.getItem(settingsKey) ?? 'null') as Partial<VoiceSettings> | null
     if (!value) return defaults
-    const personaId = personaIds.includes(value.personaId as PersonaId) ? value.personaId as PersonaId : defaults.personaId
+    const available = charactersFromAppData()
+    const personaId = available.some(character => character.id === value.personaId) ? value.personaId! : available.find(character => character.id === 'study-guide')?.id ?? available[0]?.id ?? defaults.personaId
     return {
       ...defaults, ...value, personaId,
       sttMode: value.sttMode === 'browser' ? 'browser' : 'whisper',
       ttsMode: value.ttsMode === 'fish' || value.ttsMode === 'openai' ? value.ttsMode : 'browser',
       callMode: value.callMode === 'toggle' ? 'toggle' : 'hold',
-      voiceIds: Object.fromEntries(personaIds.map(id => [id, {
-        openai: value.voiceIds?.[id]?.openai ?? defaults.voiceIds[id].openai,
-        fish: value.voiceIds?.[id]?.fish ?? defaults.voiceIds[id].fish,
-      }])) as VoiceSettings['voiceIds'],
+      voiceIds: { ...defaults.voiceIds, ...(value.voiceIds ?? {}) },
     }
   } catch { return defaults }
 }
@@ -93,9 +98,13 @@ function latestReply(entries: readonly unknown[]): LatestReply | undefined {
   return undefined
 }
 function avatarUrl(id: PersonaId, mood: Mood): string {
-  const accent = characters[id].accent
+  const character = charactersFromAppData().find(item => item.id === id)
+  const portrait = character?.moods?.[mood] ?? character?.avatar
+  if (portrait) return portrait
+  const hue = [...id].reduce((total, character) => total + character.charCodeAt(0), 0) % 360
   const expression = mood === 'thinking' ? '…' : mood === 'surprised' ? '!' : mood === 'explaining' ? '↗' : '•'
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="${accent}"/><stop offset="1" stop-color="#202844"/></linearGradient></defs><circle cx="120" cy="120" r="118" fill="url(#g)"/><circle cx="120" cy="89" r="46" fill="#f3d7c4"/><path d="M36 220c8-48 40-75 84-75s76 27 84 75" fill="#f4f2ed"/><text x="120" y="220" text-anchor="middle" font-family="sans-serif" font-size="26" fill="#fff">${characters[id].label.en} ${expression}</text></svg>`
+  const label = character?.name ?? id
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240"><circle cx="120" cy="120" r="118" fill="hsl(${hue} 32% 48%)"/><circle cx="120" cy="89" r="46" fill="#f3d7c4"/><path d="M36 220c8-48 40-75 84-75s76 27 84 75" fill="#f4f2ed"/><text x="120" y="220" text-anchor="middle" font-family="sans-serif" font-size="23" fill="#fff">${label.slice(0, 14)} ${expression}</text></svg>`
   return `data:image/svg+xml,${encodeURIComponent(svg)}`
 }
 function setCharacterSpeaking(id: string, mood: Mood, speaking: boolean): void {
@@ -123,6 +132,15 @@ export function VoiceCallTrigger({ sessionId, inputActions, locked, onActiveChan
 export function VoiceCallOverlay({ t }: OverlayProps) {
   const call = useSyncExternalStore(voiceCallStore.subscribe, voiceCallStore.getSnapshot)
   const [settings, setSettings] = useState<VoiceSettings>(loadSettings)
+  useEffect(() => {
+    const syncTutor = (): void => {
+      const selectedId = selectedCharacterIdFromAppData()
+      if (charactersFromAppData().some(character => character.id === selectedId)) setSettings(current => ({ ...current, personaId: selectedId }))
+    }
+    window.addEventListener('dsh-characters:changed', syncTutor)
+    window.addEventListener('storage', syncTutor)
+    return () => { window.removeEventListener('dsh-characters:changed', syncTutor); window.removeEventListener('storage', syncTutor) }
+  }, [])
   const [sttKey, setSttKey] = useState('')
   const [ttsKey, setTtsKey] = useState('')
   const [transcript, setTranscript] = useState('')
@@ -143,7 +161,9 @@ export function VoiceCallOverlay({ t }: OverlayProps) {
   const latest = useMemo(() => latestReply(events.entries), [events])
   const persona = settings.personaId
   const mood = latest?.mood ?? 'happy'
-  const label = t(personaKeys[persona])
+  const activeCharacter = charactersFromAppData().find(character => character.id === persona)
+  const label = activeCharacter?.id === 'study-guide' && activeCharacter.name === 'Study Guide'
+    ? t('personaDefault') : activeCharacter?.name ?? t('personaDefault')
   const useBrowserStt = settings.sttMode === 'browser' || sttKey.trim() === ''
 
   const sttTabs = useMemo<readonly [SegmentedTab<SttMode>, ...SegmentedTab<SttMode>[]]>(() => [
@@ -246,7 +266,7 @@ export function VoiceCallOverlay({ t }: OverlayProps) {
         await speakLocally(text, '', navigator.language || 'en-US', controller.signal)
       } else {
         const provider = settings.ttsMode as 'fish' | 'openai'
-        const voiceId = settings.voiceIds[persona]?.[provider] || (provider === 'fish' ? '' : 'alloy')
+        const voiceId = (activeCharacter?.voiceId || settings.voiceIds[persona]?.[provider] || (provider === 'fish' ? '' : 'alloy'))
         if (provider === 'fish' && !voiceId.trim()) { setErrorText(t('voiceMissing')); return }
         const blob = await synthesizeRemote(text, { provider, endpoint: settings.ttsEndpoint, apiKey: ttsKey, model: settings.ttsModel, voiceId }, controller.signal)
         await playAudioBlob(blob, controller.signal)
@@ -256,7 +276,7 @@ export function VoiceCallOverlay({ t }: OverlayProps) {
       if (ttsAbort.current === controller) ttsAbort.current = undefined
       setStatus('ready'); setCharacterSpeaking(persona, mood, false)
     }
-  }, [mood, persona, settings, status, t, ttsKey])
+  }, [activeCharacter?.voiceId, mood, persona, settings, status, t, ttsKey])
 
   const update = <K extends keyof VoiceSettings>(key: K, value: VoiceSettings[K]): void => {
     setSettings(current => ({ ...current, [key]: value })); setSaved(false)
@@ -341,9 +361,9 @@ export function VoiceCallOverlay({ t }: OverlayProps) {
   return <Modal open={call.open} onClose={close} title={t('title')} closeLabel={t('close')} className={css.dialog ?? ''} contentClassName={css.content ?? ''}>
     <div className={css.topbar}><div><strong>{t('subtitle')}</strong><p>{t('activeTutor')}: {label}</p></div><Pill active>{t(status === 'speaking' ? 'speaking' : 'idle')}</Pill></div>
     <div className={css.personaRow} aria-label={t('activeTutor')}>
-      {personaIds.map(id => <Button key={id} size="sm" variant={persona === id ? 'primary' : 'outline'} className={css.personaButton}
-        aria-pressed={persona === id} onClick={() => update('personaId', id)}>
-        <img src={avatarUrl(id, mood)} alt="" />{t(personaKeys[id])}
+      {charactersFromAppData().map(character => <Button key={character.id} size="sm" variant={persona === character.id ? 'primary' : 'outline'} className={css.personaButton}
+        aria-pressed={persona === character.id} onClick={() => update('personaId', character.id)}>
+        <img src={avatarUrl(character.id, mood)} alt="" />{character.id === 'study-guide' && character.name === 'Study Guide' ? t('personaDefault') : character.name}
       </Button>)}
     </div>
     <div className={css.character} data-persona={persona} data-mood={mood} data-speaking={status === 'speaking'}>

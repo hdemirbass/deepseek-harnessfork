@@ -85,8 +85,8 @@ export function loadCharacterPack(source: unknown = pack): CharacterPack {
     || source.defaultDual.length !== 2
     || !source.defaultDual.every((id): id is string => typeof id === 'string')
     || !Array.isArray(source.personas)
-    || source.personas.length < 2
-    || source.personas.length > 5
+    || source.personas.length < 1
+    || source.personas.length > 20
     || !source.personas.every(isPersona)) {
     throw new Error('study-stage: invalid character pack')
   }

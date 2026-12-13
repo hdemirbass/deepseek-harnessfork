@@ -10,7 +10,7 @@ export const zh = {
   'toggle.collapse': '收起侧边栏',
   'panels.label': '全局面板',
   'navigation.label': '导航',
-  'panels.more': '更多',
+  'panels.more': '高级',
 } satisfies Record<string, string>
 
 /** The sidebar namespace key union. */
@@ -26,7 +26,7 @@ export const en = {
   'toggle.collapse': 'Collapse sidebar',
   'panels.label': 'Global panels',
   'navigation.label': 'Navigation',
-  'panels.more': 'More',
+  'panels.more': 'Advanced',
 } satisfies Record<SidebarKey, string>
 
 /** Japanese copy, checked against the English keys. */
@@ -39,7 +39,7 @@ export const ja = {
   'toggle.collapse': 'サイドバーを折りたたむ',
   'panels.label': 'グローバルパネル',
   'navigation.label': 'ナビゲーション',
-  'panels.more': 'その他',
+  'panels.more': '詳細',
 } satisfies Record<keyof typeof en, string>
 
 /** Spanish dictionary, checked against the English keys. */
@@ -52,7 +52,7 @@ export const es = {
   'toggle.collapse': 'Contraer barra lateral',
   'panels.label': 'Paneles globales',
   'navigation.label': 'Navegación',
-  'panels.more': 'Más',
+  'panels.more': 'Avanzado',
 } satisfies Record<keyof typeof en, string>
 
 /** French dictionary, checked against the English keys. */
@@ -65,7 +65,7 @@ export const fr = {
   'toggle.collapse': 'Réduire la barre latérale',
   'panels.label': 'Panneaux globaux',
   'navigation.label': 'Navigation',
-  'panels.more': 'Plus',
+  'panels.more': 'Avancé',
 } satisfies Record<keyof typeof en, string>
 
 /** German dictionary, checked against the English keys. */
@@ -78,7 +78,7 @@ export const de = {
   'toggle.collapse': 'Seitenleiste einklappen',
   'panels.label': 'Globale Bereiche',
   'navigation.label': 'Navigation',
-  'panels.more': 'Mehr',
+  'panels.more': 'Erweitert',
 } satisfies Record<keyof typeof en, string>
 
 /** Russian dictionary, checked against the English keys. */
@@ -91,7 +91,7 @@ export const ru = {
   'toggle.collapse': 'Свернуть боковую панель',
   'panels.label': 'Глобальные панели',
   'navigation.label': 'Навигация',
-  'panels.more': 'Ещё',
+  'panels.more': 'Дополнительно',
 } satisfies Record<keyof typeof en, string>
 
 /** Portuguese dictionary, checked against the English keys. */
@@ -104,5 +104,5 @@ export const pt = {
   'toggle.collapse': 'Recolher barra lateral',
   'panels.label': 'Painéis globais',
   'navigation.label': 'Navegação',
-  'panels.more': 'Mais',
+  'panels.more': 'Avançado',
 } satisfies Record<keyof typeof en, string>

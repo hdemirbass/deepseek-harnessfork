@@ -6,8 +6,7 @@ export type VoiceTutorKey =
   | 'mute' | 'unmute' | 'settings' | 'sttProvider' | 'whisper' | 'browserSpeech' | 'ttsProvider'
   | 'fishAudio' | 'openaiTts' | 'browserTts' | 'endpoint' | 'apiKey' | 'model' | 'voice' | 'testVoice'
   | 'testingVoice' | 'save' | 'settingsSaved' | 'keyPrivacy' | 'micDenied' | 'recording' | 'transcribing'
-  | 'noTranscript' | 'requestFailed' | 'speechUnavailable' | 'audioFailed' | 'personaLina' | 'personaMert'
-  | 'personaAda' | 'moodHappy' | 'moodThinking' | 'moodExplaining' | 'moodSurprised' | 'voiceMissing'
+  | 'noTranscript' | 'requestFailed' | 'speechUnavailable' | 'audioFailed' | 'personaDefault' | 'moodHappy' | 'moodThinking' | 'moodExplaining' | 'moodSurprised' | 'voiceMissing'
 
 export const en: Record<VoiceTutorKey, string> = {
   open: 'Voice call', title: 'Voice tutor', close: 'Close', subtitle: 'Talk with your Study Stage tutor.',
@@ -21,7 +20,7 @@ export const en: Record<VoiceTutorKey, string> = {
   keyPrivacy: 'API keys stay in memory for this page and are sent only to the endpoint you choose.',
   micDenied: 'Microphone access was not granted.', recording: 'Listening… release to send.', transcribing: 'Transcribing…',
   noTranscript: 'No speech was recognized.', requestFailed: 'The speech request failed.', speechUnavailable: 'Browser speech recognition is unavailable.',
-  audioFailed: 'Audio playback failed.', personaLina: 'Lina', personaMert: 'Mert', personaAda: 'Ada',
+  audioFailed: 'Audio playback failed.', personaDefault: 'Study Guide',
   moodHappy: 'Happy', moodThinking: 'Thinking', moodExplaining: 'Explaining', moodSurprised: 'Surprised',
   voiceMissing: 'Add a voice ID for this persona before using Fish Audio.',
 }
@@ -38,7 +37,7 @@ export const tr: Record<VoiceTutorKey, string> = {
   settingsSaved: 'Ayarlar kaydedildi.', keyPrivacy: 'API anahtarları bu sayfa açıkken bellekte tutulur ve yalnızca seçtiğin uç noktaya gönderilir.',
   micDenied: 'Mikrofon erişimine izin verilmedi.', recording: 'Dinleniyor… göndermek için bırak.', transcribing: 'Yazıya dökülüyor…',
   noTranscript: 'Konuşma algılanmadı.', requestFailed: 'Konuşma isteği başarısız oldu.', speechUnavailable: 'Tarayıcı konuşma tanıma kullanılamıyor.',
-  audioFailed: 'Ses oynatılamadı.', personaLina: 'Lina', personaMert: 'Mert', personaAda: 'Ada',
+  audioFailed: 'Ses oynatılamadı.', personaDefault: 'Çalışma Rehberi',
   moodHappy: 'Mutlu', moodThinking: 'Düşünüyor', moodExplaining: 'Anlatıyor', moodSurprised: 'Şaşkın',
   voiceMissing: 'Fish Audio kullanmadan önce bu persona için bir ses kimliği ekle.',
 }
@@ -55,7 +54,7 @@ export const zh: Record<VoiceTutorKey, string> = {
   keyPrivacy: 'API 密钥仅在此页面打开期间保存在内存中，并且只会发送到你选择的端点。',
   micDenied: '未获得麦克风访问权限。', recording: '正在聆听…松开即可发送。', transcribing: '正在转录…',
   noTranscript: '未识别到语音。', requestFailed: '语音请求失败。', speechUnavailable: '浏览器语音识别不可用。',
-  audioFailed: '音频播放失败。', personaLina: '莉娜', personaMert: '梅尔特', personaAda: '阿达',
+  audioFailed: '音频播放失败。', personaDefault: '学习伙伴',
   moodHappy: '愉快', moodThinking: '思考中', moodExplaining: '讲解中', moodSurprised: '惊讶',
   voiceMissing: '使用 Fish Audio 前，请先为此角色添加语音 ID。',
 }

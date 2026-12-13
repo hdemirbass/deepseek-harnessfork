@@ -11,6 +11,9 @@ import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-slots/client'
 import { en, NS, tr, zh } from './locales.ts'
 import { StudyStageView, type StudyStageViewInjected } from './StudyStageView.tsx'
+import { CharacterSelector } from './CharacterSelector.tsx'
+import { TutorHeroAvatar } from './TutorHeroAvatar.tsx'
+import { TutorProfilePrompt } from './TutorProfilePrompt.tsx'
 
 export const inject = ['slots', 'sessions', 'locale', 'remote', 'remote.workspaceFiles']
 export type { StudyStageKey } from './locales.ts'
@@ -32,4 +35,13 @@ export function apply(ctx: Context): void {
       return { replies: binding.eventSource, locale: ctx.locale, workspaceFiles: ctx.remote.workspaceFiles }
     },
   }, StudyStageView))
+  ctx.slots.inject('conversation.header.leading', () => ctx.slots.register({
+    name: 'conversation.header.leading', locale: NS,
+  }, CharacterSelector))
+  ctx.slots.inject('conversation.hero.brand.mark', () => ctx.slots.register({
+    name: 'conversation.hero.brand.mark',
+  }, TutorHeroAvatar))
+  ctx.slots.inject('conversation.input.left', () => ctx.slots.register({
+    name: 'conversation.input.left', id: 'study-tutor-profile', locale: NS,
+  }, TutorProfilePrompt))
 }
