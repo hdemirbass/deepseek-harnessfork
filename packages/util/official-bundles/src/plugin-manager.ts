@@ -1,9 +1,9 @@
 /** The package names the plugin manager protects, hides, orders, or marks experimental. */
 
 /**
- * Plugin packages the plugin manager refuses to disable or remove, because management itself needs them; a bundle that
- * contains one is read-only as well. Removing a name drops only this `management-required` refusal; the manager's own
- * entry, installation-carried bundles, and unaddressable rows stay protected by their own rules.
+ * Plugin packages the manager or the Desktop product itself refuses to disable or remove; a bundle that contains one
+ * is read-only as well. Removing a name drops only this `management-required` refusal; the manager's own entry,
+ * installation-carried bundles, and unaddressable rows stay protected by their own rules.
  */
 export const PROTECTED_PLUGINS: ReadonlySet<string> = new Set([
   '@deepseek-ai/dsh-plugin-manager', '@deepseek-ai/cordis-plugin-loader',
@@ -15,6 +15,13 @@ export const PROTECTED_PLUGINS: ReadonlySet<string> = new Set([
   '@deepseek-ai/cordis-plugin-timer', '@deepseek-ai/dsh-client-connection',
   '@deepseek-ai/dsh-host-frontend-static', '@deepseek-ai/dsh-tools',
   '@deepseek-ai/dsh-hmr',
+  // Desktop-owned study features are shipped inside dsh-web-app, not installed
+  // as optional bundles. Keep their rows read-only in the Plugins store; the
+  // Desktop's final profile overlay enforces their enabled state at boot.
+  '@deepseek-ai/dsh-study-stage', '@deepseek-ai/dsh-client-ui-study-stage',
+  '@deepseek-ai/dsh-voice-tutor', '@deepseek-ai/dsh-exam-engine',
+  '@deepseek-ai/dsh-client-ui-exam-engine',
+  '@deepseek-ai/dsh-action-cards', '@deepseek-ai/dsh-client-ui-action-cards',
 ])
 
 /**

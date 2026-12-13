@@ -58,7 +58,9 @@ async function main(): Promise<void> {
     environment: loadLayeredEnv('dsh'),
     profile: 'desktop',
     resolvedProfile: { profile, installAnchor },
-    patchFiles: [],
+    // This final overlay makes Desktop-owned study features non-disableable by
+    // stale profile or machine patches while leaving every other setting intact.
+    patchFiles: [join(runtimeDir, 'node_modules', '@deepseek-ai', 'dsh-desktop-host', 'desktop-builtins.patch.yml')],
     args: ['--no-open', '--host', '127.0.0.1', '--port', '0'],
     ...(pnpm === undefined ? {} : {
       packageManager: {

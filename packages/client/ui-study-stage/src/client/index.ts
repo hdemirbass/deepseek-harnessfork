@@ -68,9 +68,11 @@ export function apply(ctx: Context): void {
       inject: () => ({ label: label(), description: t('shortcut.description'), onOpen }),
     }, ConversationViewShortcut))
   }
-  registerViewShortcut('study-stage-launcher', 1, 'shortcut.studyStage', StudyStagePanelIcon, 'study-stage')
+  // Sidebar orders are ascending; these three product actions must precede the
+  // fixed Plugins destination (order 0), immediately after New Session.
+  registerViewShortcut('study-stage-launcher', -3, 'shortcut.studyStage', StudyStagePanelIcon, 'study-stage')
   ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
-    name: 'sidebar.panellist', id: 'character-studio' as MainPanelId, order: 2, locale: NS,
+    name: 'sidebar.panellist', id: 'character-studio' as MainPanelId, order: -2, locale: NS,
     label: () => t('shortcut.characters'),
   }, CharacterStudioPanelIcon))
   ctx.slots.inject('main', () => ctx.slots.register({

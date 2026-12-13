@@ -46,7 +46,7 @@ export function apply(ctx: Context): void {
     }, 0)
   }
   ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
-    name: 'sidebar.panellist', id: 'exam-practice-launcher' as MainPanelId, order: 3, locale: NS,
+    name: 'sidebar.panellist', id: 'exam-practice-launcher' as MainPanelId, order: -1, locale: NS,
     label: () => t('sidebar.title'),
   }, PracticePanelIcon))
   ctx.slots.inject('main', () => ctx.slots.register({

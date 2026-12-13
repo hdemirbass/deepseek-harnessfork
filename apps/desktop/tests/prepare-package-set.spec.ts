@@ -89,10 +89,12 @@ describe('desktop package-set selection', () => {
       'package/lib/index.js',
       'package/lib/cli.js',
       'package/cordis.patch.yml',
+      'package/desktop-builtins.patch.yml',
     ]
     expect(() => {
       assertDesktopHostPackageFiles(files)
     }).not.toThrow()
+    expect(() => { assertDesktopHostPackageFiles(files.slice(0, 3)) }).toThrow(/desktop-builtins\.patch\.yml/u)
     expect(() => { assertDesktopHostPackageFiles(files.slice(0, 2)) }).toThrow(/cordis\.patch\.yml/u)
     expect(() => {
       assertDesktopHostPackageFiles(files.slice(1))
