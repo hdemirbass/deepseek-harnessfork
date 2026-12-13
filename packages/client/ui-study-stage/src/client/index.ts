@@ -12,7 +12,6 @@ import type {} from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
-import { requestConversationViewSelection } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { en, NS, tr, zh } from './locales.ts'
 import { StudyStageView, type StudyStageViewInjected } from './StudyStageView.tsx'
 import { CharacterSelector } from './CharacterSelector.tsx'
@@ -54,7 +53,9 @@ export function apply(ctx: Context): void {
 
   const openConversationView = (view: string): void => {
     ctx.layout.selectPanel('conversation' as MainPanelId)
-    window.setTimeout(() => { requestConversationViewSelection(view) }, 0)
+    window.setTimeout(() => {
+      window.dispatchEvent(new CustomEvent('dsh:conversation-select-view', { detail: { view } }))
+    }, 0)
   }
   const registerViewShortcut = (id: string, order: number, labelKey: 'shortcut.studyStage', icon: typeof StudyStagePanelIcon, view: string): void => {
     const label = (): string => t(labelKey)

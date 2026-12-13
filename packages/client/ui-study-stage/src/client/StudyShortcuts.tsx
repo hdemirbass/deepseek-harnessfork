@@ -4,7 +4,6 @@ import {
   Button, IconThinkOutlineRegular, IconUserOutlineRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
-import { requestConversationViewSelection } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { CharacterStudio } from './CharacterStudio.tsx'
 import { readCharacterLibrary, subscribeCharacterLibrary } from './character-store.ts'
 import css from './StudyStage.module.css'

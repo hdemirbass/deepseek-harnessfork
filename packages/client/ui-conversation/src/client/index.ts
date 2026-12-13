@@ -26,7 +26,6 @@ export type {
 export type { UserTextRegistry } from './conversation/user-text-registry.ts'
 export { apply, inject } from './apply.ts'
 export { UiConversation } from './conversation/assembly.ts'
-export { requestConversationViewSelection } from './view-navigation.ts'
 export type { ConversationBinding } from './conversation/assembly.ts'
 export type { ConversationGroupRegistry } from './conversation/group-registry.ts'
 export type {

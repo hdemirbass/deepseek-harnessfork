@@ -9,7 +9,9 @@
     { "path": "../../client/ui-action-cards" },
     { "path": "../../client/ui-conversation/tsconfig.client.json" },
     { "path": "../../client/ui-primitives" },
-    { "path": "../../client/ui-renderer" },
+    { "path": "../ui-sidebar" },
+    { "path": "../ui-layout" },
+    { "path": "../../client/ui-renderer" }
     { "path": "../../client/ui-slots" },
     { "path": "../../core/session" },
     { "path": "../../study/exam-engine/tsconfig.host.json" },

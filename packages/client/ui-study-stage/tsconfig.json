@@ -11,6 +11,8 @@
     { "path": "../ui-conversation/tsconfig.client.json" },
     { "path": "../ui-primitives" },
     { "path": "../ui-renderer" },
+    { "path": "../ui-sidebar" },
+    { "path": "../ui-layout" },
     { "path": "../ui-session" },
     { "path": "../ui-slots" },
     { "path": "../../core/session" }

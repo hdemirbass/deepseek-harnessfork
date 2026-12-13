@@ -11,7 +11,6 @@ import type {} from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
-import { requestConversationViewSelection } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-exam-engine/remote'
 import { en, NS, tr, zh } from './locales.ts'
 import { FlashcardActionBody } from './FlashcardActionBody.tsx'
@@ -42,7 +41,9 @@ export function apply(ctx: Context): void {
   }, ExamPracticeView))
   const onOpen = (): void => {
     ctx.layout.selectPanel('conversation' as MainPanelId)
-    window.setTimeout(() => { requestConversationViewSelection('study-practice') }, 0)
+    window.setTimeout(() => {
+      window.dispatchEvent(new CustomEvent('dsh:conversation-select-view', { detail: { view: 'study-practice' } }))
+    }, 0)
   }
   ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
     name: 'sidebar.panellist', id: 'exam-practice-launcher' as MainPanelId, order: 3, locale: NS,
