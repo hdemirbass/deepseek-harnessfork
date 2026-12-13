@@ -299,9 +299,13 @@ describe('BrandWordmark', () => {
     const svg = view.container.querySelector('svg')!
     expect(svg.getAttribute('width')).toBe('182')
     expect(svg.getAttribute('viewBox')).toBe('0 0 182 24')
+    expect(svg.textContent).toContain('hdemirbass')
+    expect(svg.textContent).toContain('STUDYCLUB')
+    expect(svg.querySelector('rect')?.getAttribute('rx')).toBe('5')
 
     view.rerender(<primitives.BrandWordmark includeMark={false} />)
     expect(svg.getAttribute('width')).toBe('156')
     expect(svg.getAttribute('viewBox')).toBe('26 0 156 24')
+    expect(svg.querySelectorAll('text')).toHaveLength(2)
   })
 })

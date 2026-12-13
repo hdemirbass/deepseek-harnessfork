@@ -1,5 +1,6 @@
-import { BrandWordmark, FishLogo } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { FishLogo, PRODUCT_BADGE, PRODUCT_WORDMARK } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { SidebarBrandMarkOwnerProps } from '@deepseek-ai/dsh-client-ui-sidebar/client'
+import css from './Brand.module.css'
 
 /**
  * Render the official mark with the presentation requested by its host surface.
@@ -15,5 +16,10 @@ export function OfficialBrandMark({ size }: SidebarBrandMarkOwnerProps) {
  * @returns the product name wordmark.
  */
 export function OfficialBrandName() {
-  return <BrandWordmark includeMark={false} />
+  return (
+    <span className={css.wordmark}>
+      <span>{PRODUCT_WORDMARK}</span>
+      <span className={css.badge}>{PRODUCT_BADGE}</span>
+    </span>
+  )
 }

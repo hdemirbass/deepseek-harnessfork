@@ -1,9 +1,7 @@
-<svg width="472" height="40" viewBox="0 0 472 40" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="hdemirbassstudyclub">
-  <style>
-    :root { --dsw-alias-label-primary: #0f1115; --dsw-alias-label-primary-inverted: #fff; }
-    @media (prefers-color-scheme: dark) { :root { --dsw-alias-label-primary: #f9fafb; --dsw-alias-label-primary-inverted: #353638; } }
-  </style>
-  <rect x="0" y="4" width="32" height="32" rx="9" fill="var(--dsw-alias-label-primary)"/>
-  <text x="16" y="25" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="700" fill="var(--dsw-alias-label-primary-inverted)">hs</text>
-  <text x="44" y="26" font-family="system-ui, -apple-system, sans-serif" font-size="20" font-weight="600" letter-spacing="-0.4" fill="var(--dsw-alias-label-primary)">hdemirbassstudyclub</text>
+<svg width="340" height="40" viewBox="0 0 340 40" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="hdemirbass STUDYCLUB">
+  <style>:root { --brand-ink: #161a22; } @media (prefers-color-scheme: dark) { :root { --brand-ink: #f4f6fa; } }</style>
+  <path d="M21.58 10.2c-2.68-1.48-6.08-1.85-10.38-1.3V20c4.3-.55 7.7-.18 10.38 1.3V10.2Zm0 0c2.68-1.48 6.08-1.85 10.38-1.3V20c-4.3-.55-7.7-.18-10.38 1.3V10.2Zm-1.1 3.1c-2-1-4.3-1.3-6.9-1.05v1.5c2.6-.25 4.9.05 6.9 1.05v-1.5Zm2.2 0c2-1 4.3-1.3 6.9-1.05v1.5c-2.6-.25-4.9.05-6.9 1.05v-1.5Z" fill="var(--brand-ink)"/>
+  <text x="44" y="26" font-family="system-ui, -apple-system, sans-serif" font-size="20" font-weight="600" letter-spacing="-0.4" fill="var(--brand-ink)">hdemirbass</text>
+  <rect x="157" y="11" width="98" height="20" rx="7" stroke="var(--brand-ink)"/>
+  <text x="206" y="24.5" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="9" font-weight="650" letter-spacing="0.7" fill="var(--brand-ink)">STUDYCLUB</text>
 </svg>
