@@ -12,10 +12,20 @@ import { builtHost, prepareDesktopHome } from './harness.ts'
 const require = createRequire(import.meta.url)
 const ELECTRON_FIXTURE = fileURLToPath(new URL('./fixtures/desktop-study-runtime.mjs', import.meta.url))
 const FRONTEND = fileURLToPath(new URL('../../web/dist/index.html', import.meta.url))
-const electronExecutable: unknown = require('electron')
+const electronExecutable = loadElectronExecutable()
 const canRun = typeof electronExecutable === 'string' && existsSync(builtHost) && existsSync(FRONTEND)
 const hasDisplay = process.platform !== 'linux' || Boolean(process.env.DISPLAY || process.env.WAYLAND_DISPLAY)
 afterEach(() => { vi.unstubAllEnvs() })
+
+/** Resolve Electron when the Desktop workspace installed it for browser-level coverage. */
+function loadElectronExecutable(): unknown {
+  try {
+    return require('electron')
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'MODULE_NOT_FOUND') return undefined
+    throw error
+  }
+}
 
 /** Run the Electron Chromium fixture and retain its diagnostics for Vitest. */
 function runElectronFixture(url: string, cookie: string): Promise<{ readonly code: number | null; readonly signal: NodeJS.Signals | null; readonly stdout: string; readonly stderr: string }> {
@@ -52,8 +62,8 @@ function runElectronFixture(url: string, cookie: string): Promise<{ readonly cod
   })
 }
 
-describe.skipIf(!canRun || !hasDisplay)('Desktop study runtime integration', () => {
-  it('boots built-ins over legacy disables and mounts Study Stage and exam UI in Chromium', async () => {
+describe('Desktop study runtime integration', () => {
+  it('boots all study plugins over legacy disables and mounts their UI when Chromium is available', async () => {
     const root = mkdtempSync(join(tmpdir(), 'dsh-desktop-study-integration-'))
     let host: DesktopHostProcess | undefined
     try {
@@ -73,7 +83,7 @@ describe.skipIf(!canRun || !hasDisplay)('Desktop study runtime integration', () 
       })
       expect(inventoryResponse.ok).toBe(true)
       const inventoryEnvelope = await inventoryResponse.json() as {
-        result: { ok: true; value: readonly { moduleName: string; enabled: boolean; fiberPhase: string }[] }
+        result: { ok: true; value: readonly { moduleName: string; enabled: boolean; fiberPhase: string | null }[] }
           | { ok: false; error: { code: string; message: string } }
       }
       if (!inventoryEnvelope.result.ok) {
@@ -99,10 +109,12 @@ describe.skipIf(!canRun || !hasDisplay)('Desktop study runtime integration', () 
         '@deepseek-ai/dsh-voice-tutor',
       ]) expect(clientIds).toContain(packageName)
 
-      const browser = await runElectronFixture(ready.url, ready.authenticationCookie)
-      expect(browser.signal, browser.stderr).toBeNull()
-      expect(browser.code, browser.stderr).toBe(0)
-      expect(browser.stdout).toContain('DESKTOP_STUDY_UI_OK')
+      if (canRun && hasDisplay) {
+        const browser = await runElectronFixture(ready.url, ready.authenticationCookie)
+        expect(browser.signal, browser.stderr).toBeNull()
+        expect(browser.code, browser.stderr).toBe(0)
+        expect(browser.stdout).toContain('DESKTOP_STUDY_UI_OK')
+      }
     } finally {
       await host?.stop()
       rmSync(root, { recursive: true, force: true })
