@@ -1,23 +1,61 @@
-/** Real Desktop Host + client registry regression: legacy profile disable flags cannot hide the study UI. */
+/** Real Desktop Host + Electron Chromium regression: legacy profile disable flags cannot hide study UI. */
+import { spawn } from 'node:child_process'
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { chromium } from 'playwright'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DesktopHostProcess } from '../src/host-process.ts'
 import { builtHost, prepareDesktopHome } from './harness.ts'
 
+const require = createRequire(import.meta.url)
+const ELECTRON_FIXTURE = fileURLToPath(new URL('./fixtures/desktop-study-runtime.mjs', import.meta.url))
 const FRONTEND = fileURLToPath(new URL('../../web/dist/index.html', import.meta.url))
-const canRun = existsSync(builtHost) && existsSync(FRONTEND)
+const electronExecutable: unknown = require('electron')
+const canRun = typeof electronExecutable === 'string' && existsSync(builtHost) && existsSync(FRONTEND)
+const hasDisplay = process.platform !== 'linux' || Boolean(process.env.DISPLAY || process.env.WAYLAND_DISPLAY)
 afterEach(() => { vi.unstubAllEnvs() })
 
-describe.skipIf(!canRun)('Desktop study runtime integration', () => {
-  it('boots built-ins over legacy disables and renders the Sidebar, Welcome, and session tools', async () => {
+/** Run the Electron Chromium fixture and retain its diagnostics for Vitest. */
+function runElectronFixture(url: string, cookie: string): Promise<{ readonly code: number | null; readonly signal: NodeJS.Signals | null; readonly stdout: string; readonly stderr: string }> {
+  if (typeof electronExecutable !== 'string') throw new Error('Electron executable is unavailable')
+  return new Promise((resolve, reject) => {
+    const child = spawn(electronExecutable, [ELECTRON_FIXTURE], {
+      env: {
+        ...process.env,
+        ELECTRON_RUN_AS_NODE: undefined,
+        DSH_DESKTOP_STUDY_URL: url,
+        DSH_DESKTOP_STUDY_COOKIE: cookie,
+      },
+      stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: true,
+    })
+    let stdout = ''
+    let stderr = ''
+    let timedOut = false
+    child.stdout?.on('data', (message: Buffer) => { stdout += message.toString() })
+    child.stderr?.on('data', (message: Buffer) => { stderr += message.toString() })
+    const timeout = setTimeout(() => {
+      timedOut = true
+      child.kill()
+    }, 110_000)
+    child.once('error', (error: Error) => {
+      clearTimeout(timeout)
+      reject(error)
+    })
+    child.once('close', (code: number | null, signal: NodeJS.Signals | null) => {
+      clearTimeout(timeout)
+      if (timedOut) stderr += '\nElectron UI fixture exceeded its 110-second deadline.'
+      resolve({ code, signal, stdout, stderr })
+    })
+  })
+}
+
+describe.skipIf(!canRun || !hasDisplay)('Desktop study runtime integration', () => {
+  it('boots built-ins over legacy disables and mounts Study Stage and exam UI in Chromium', async () => {
     const root = mkdtempSync(join(tmpdir(), 'dsh-desktop-study-integration-'))
     let host: DesktopHostProcess | undefined
-    let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined
-    const runtimeErrors: string[] = []
     try {
       const { project, paths } = await prepareDesktopHome(root)
       // Model an existing %APPDATA% profile that had explicitly disabled these rows.
@@ -61,55 +99,11 @@ describe.skipIf(!canRun)('Desktop study runtime integration', () => {
         '@deepseek-ai/dsh-voice-tutor',
       ]) expect(clientIds).toContain(packageName)
 
-      browser = await chromium.launch({ headless: true })
-      const context = await browser.newContext({ locale: 'en-US' })
-      const page = await context.newPage()
-      page.on('pageerror', error => runtimeErrors.push(error.message))
-      page.on('console', message => { if (message.type() === 'error') runtimeErrors.push(message.text()) })
-      const [cookieName, cookieValue] = ready.authenticationCookie.split('=', 2)
-      if (cookieName === undefined || cookieValue === undefined) throw new Error('Desktop Host returned an invalid browser credential')
-      await context.addCookies([{ name: cookieName, value: cookieValue, url: ready.url }])
-      await page.goto(ready.url, { waitUntil: 'domcontentloaded' })
-
-      const panelButton = (name: string) => page.getByRole('button', { name, exact: true })
-      for (const label of ['New session', 'Study Stage', 'Character Studio', 'Exam & Flashcards', 'Plugins']) {
-        await panelButton(label).first().waitFor({ timeout: 30_000 })
-      }
-      const order = await Promise.all(['Study Stage', 'Character Studio', 'Exam & Flashcards', 'Plugins'].map(async label =>
-        panelButton(label).first().evaluate(element => {
-          const nav = element.closest('nav')
-          if (nav === null) throw new Error('Sidebar panel button is outside navigation')
-          return [...nav.querySelectorAll('button[aria-label]')].indexOf(element as HTMLButtonElement)
-        })))
-      expect(order[0]).toBeLessThan(order[1]!)
-      expect(order[1]).toBeLessThan(order[2]!)
-      expect(order[2]).toBeLessThan(order[3]!)
-
-      // Welcome owns the persistent tutor chooser and active portrait.
-      await page.locator('[data-conversation-header-leading] select[aria-label="Choose tutor"]').waitFor()
-      await page.locator('img[alt="Study Guide"]').first().waitFor()
-
-      await panelButton('Character Studio').first().click()
-      await page.getByText('Character Studio', { exact: true }).waitFor()
-
-      // Create a blank Session, then exercise both interactive Conversation views.
-      await panelButton('New session').first().click()
-      await page.locator('[data-conversation-tabs]').waitFor({ timeout: 30_000 })
-      await panelButton('Study Stage').first().click()
-      for (const name of ['Whiteboard', 'Graphing', 'Reading Desk']) {
-        await page.getByRole('tab', { name }).waitFor({ timeout: 30_000 })
-      }
-      await page.getByRole('tab', { name: 'Reading Desk' }).click()
-      await page.getByRole('tabpanel', { name: /Reading Desk|Study tools/i }).waitFor()
-
-      await panelButton('Exam & Flashcards').first().click()
-      await page.getByRole('tab', { name: 'Flashcards' }).waitFor({ timeout: 30_000 })
-      await page.getByRole('tab', { name: 'Exams' }).waitFor()
-
-      const wiringErrors = runtimeErrors.filter(message => /cordis|inject|slot/i.test(message))
-      expect(wiringErrors).toEqual([])
+      const browser = await runElectronFixture(ready.url, ready.authenticationCookie)
+      expect(browser.signal, browser.stderr).toBeNull()
+      expect(browser.code, browser.stderr).toBe(0)
+      expect(browser.stdout).toContain('DESKTOP_STUDY_UI_OK')
     } finally {
-      await browser?.close()
       await host?.stop()
       rmSync(root, { recursive: true, force: true })
     }
