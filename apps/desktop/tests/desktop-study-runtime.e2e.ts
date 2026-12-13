@@ -5,10 +5,10 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { DesktopHostProcess } from '../../desktop/src/host-process.ts'
-import { builtHost, prepareDesktopHome } from '../../desktop/tests/harness.ts'
+import { DesktopHostProcess } from '../src/host-process.ts'
+import { builtHost, prepareDesktopHome } from './harness.ts'
 
-const FRONTEND = fileURLToPath(new URL('../dist/index.html', import.meta.url))
+const FRONTEND = fileURLToPath(new URL('../../web/dist/index.html', import.meta.url))
 const canRun = existsSync(builtHost) && existsSync(FRONTEND)
 afterEach(() => { vi.unstubAllEnvs() })
 
