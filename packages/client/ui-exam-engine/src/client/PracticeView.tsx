@@ -8,9 +8,9 @@ import type { InjectFace, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/c
 import type { TypertClientRemote } from '@deepseek-ai/dsh-typert-protocol'
 import type {} from '@deepseek-ai/dsh-exam-engine/remote'
 import type { ExamPack, ExamQuestion, PracticeState, ReviewGrade } from '@deepseek-ai/dsh-exam-engine/types'
-import { examPackSchema } from '@deepseek-ai/dsh-exam-engine/exam-validation'
 import type { ExamEngineKey } from './locales.ts'
 import { samplePacks } from './samples.ts'
+import { parseExamPack } from './validation.ts'
 import { targetedWhyPrompt } from './why-prompt.ts'
 import css from './PracticeView.module.css'
 
@@ -93,9 +93,9 @@ export function ExamPracticeView({ remote, sessionId, inputActions, t }: Props):
     if (file === undefined) return
     try {
       const decoded: unknown = JSON.parse(await file.text())
-      const parsed = examPackSchema.safeParse(decoded)
-      if (!parsed.success) { setNotice(tExam('error.import')); return }
-      const result = await remote.saveExam({ sessionId, exam: parsed.data })
+      const exam = parseExamPack(decoded)
+      if (exam === undefined) { setNotice(tExam('error.import')); return }
+      const result = await remote.saveExam({ sessionId, exam })
       if (result.ok) { setState(result.value); setNotice(tExam('loaded')); setPanel('exams') }
       else setNotice(tExam('error.import'))
     } catch { setNotice(tExam('error.read')) }
