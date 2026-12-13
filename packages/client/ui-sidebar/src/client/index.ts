@@ -11,7 +11,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 // Type-only: pulls the Session root standard-props merge.
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import type { SidebarPanelMetadata, SidebarRootInjected, SidebarSectionInjected } from './contract/slots.ts'
-import { createPanelPins } from './panel-pins.ts'
+import { createPanelPins, defaultsToAdvanced } from './panel-pins.ts'
 import { HeaderLeadingControls } from './HeaderLeadingControls.tsx'
 import { SidebarRoot } from './SidebarRoot.tsx'
 import { PanelIcon, PanelTrailing } from './PanelIcon.tsx'
@@ -67,7 +67,7 @@ export function apply(ctx: ClientContext): void {
     })) return
     panels.set(next)
     // Keep student-facing navigation focused. Registered feature/developer panels remain available from Advanced.
-    for (const panel of next) if (panel.id !== 'plugins') panelPins.setPinned(panel.id, false)
+    for (const panel of next) if (defaultsToAdvanced(panel.id)) panelPins.setPinned(panel.id, false)
   }
   ctx.effect(() => ctx.slots.subscribe('sidebar.panellist', syncPanels), 'ui-sidebar: panel entries')
   ctx.effect(() => ctx.locale.subscribe(syncPanels), 'ui-sidebar: panel labels')

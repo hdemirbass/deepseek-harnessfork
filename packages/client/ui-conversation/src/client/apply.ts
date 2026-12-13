@@ -410,6 +410,11 @@ export function apply(ctx: Context, config: SyncedConfig<ConversationConfig>): v
         activateView(sessionId, view)
         actions.openView(view, focus)
       }
+      const selectView = (view: string): void => {
+        if (!viewTabs().some(tab => tab.id === view)) return
+        activateView(sessionId, view)
+        actions.setView(view)
+      }
       const inspectionTarget = (kind: ConversationFocusKind) => uiConversation.views.entries().find(definition =>
         definition.accepts?.includes(kind) === true
         && conversationViews.getSnapshot().some(view => view.id === definition.target),
@@ -439,6 +444,7 @@ export function apply(ctx: Context, config: SyncedConfig<ConversationConfig>): v
         },
         bindDraftPersistence: write => inputHub.shell(sessionId).bindDraftPersistence(write),
         openView,
+        selectView,
       }
     },
   }, ConversationSession)

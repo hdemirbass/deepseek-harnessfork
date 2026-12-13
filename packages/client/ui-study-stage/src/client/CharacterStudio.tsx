@@ -9,11 +9,12 @@ import css from './StudyStage.module.css'
 const moods: readonly CharacterMood[] = ['happy', 'thinking', 'explaining', 'surprised']
 
 /** Local character editor. Portraits are resized and persisted as offline data URLs. */
-export function CharacterStudio({ open, onClose, library, t }: {
+export function CharacterStudio({ open, onClose, library, t, embedded = false }: {
   readonly open: boolean
   readonly onClose: () => void
   readonly library: CharacterLibrary
   readonly t: StudyStageTranslate
+  readonly embedded?: boolean
 }): ReactNode {
   const [editing, setEditing] = useState<TutorCharacter | undefined>()
   const [draft, setDraft] = useState<TutorCharacter>({ id: '', name: '', bio: '', role: '', personality: '', moods: {} })
@@ -53,10 +54,9 @@ export function CharacterStudio({ open, onClose, library, t }: {
     saveCharacterLibrary({ characters, selectedId, dualIds })
     if (editing?.id === character.id) setEditing(undefined)
   }
-  return (
-    <div className={css.modalBackdrop} role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}>
-      <section className={css.studio} role="dialog" aria-modal="true" aria-labelledby="character-studio-title">
-        <header className={css.studioHeader}><div><strong id="character-studio-title">{t('character.studio')}</strong><p>{t('character.studioHint')}</p></div><Button variant="outline" size="sm" onClick={onClose}>{t('character.close')}</Button></header>
+  const panel = (
+      <section className={embedded ? css.studioPageCard : css.studio} role={embedded ? undefined : 'dialog'} aria-modal={embedded ? undefined : true} aria-labelledby="character-studio-title">
+        <header className={css.studioHeader}><div><strong id="character-studio-title">{t('character.studio')}</strong><p>{t('character.studioHint')}</p></div>{!embedded && <Button variant="outline" size="sm" onClick={onClose}>{t('character.close')}</Button>}</header>
         <div className={css.studioGrid}>
           <div className={css.characterList}>
             {library.characters.map(character => <article key={character.id} className={css.characterRow}>
@@ -81,6 +81,7 @@ export function CharacterStudio({ open, onClose, library, t }: {
           </div>
         </div>
       </section>
-    </div>
   )
+  if (embedded) return <div className={css.studioPage}>{panel}</div>
+  return <div className={css.modalBackdrop} role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}>{panel}</div>
 }

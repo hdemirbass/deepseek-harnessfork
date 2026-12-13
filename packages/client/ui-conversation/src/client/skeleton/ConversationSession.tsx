@@ -11,6 +11,7 @@ import type {
 import { resolveActiveView } from '../view-selection.ts'
 import { FIXED_VIEW_ID } from '../view-pins.ts'
 import { DefaultConversationViews } from './DefaultConversationViews.tsx'
+import { CONVERSATION_VIEW_SELECTION_EVENT } from '../view-navigation.ts'
 import css from './ConversationRoot.module.css'
 
 /** Full props composed from the strict session body contract. */
@@ -272,5 +273,14 @@ export function ConversationSessionHeader({
  * @returns the active view area, or null while the Session remains blank.
  */
 export function ConversationSession(props: ConversationSessionProps) {
+  const { selectView } = props
+  useEffect(() => {
+    const onSelect = (event: Event): void => {
+      const detail = (event as CustomEvent<{ view?: unknown }>).detail
+      if (typeof detail?.view === 'string') selectView(detail.view)
+    }
+    window.addEventListener(CONVERSATION_VIEW_SELECTION_EVENT, onSelect)
+    return () => { window.removeEventListener(CONVERSATION_VIEW_SELECTION_EVENT, onSelect) }
+  }, [selectView])
   return <DefaultConversationViews {...props} />
 }

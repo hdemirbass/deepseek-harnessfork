@@ -9,13 +9,20 @@ import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-slots/client'
+import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
+import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
+import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
+import { requestConversationViewSelection } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { en, NS, tr, zh } from './locales.ts'
 import { StudyStageView, type StudyStageViewInjected } from './StudyStageView.tsx'
 import { CharacterSelector } from './CharacterSelector.tsx'
 import { TutorHeroAvatar } from './TutorHeroAvatar.tsx'
 import { TutorProfilePrompt } from './TutorProfilePrompt.tsx'
+import {
+  CharacterStudioPage, CharacterStudioPanelIcon, ConversationViewShortcut, StudyStagePanelIcon,
+} from './StudyShortcuts.tsx'
 
-export const inject = ['slots', 'sessions', 'locale', 'remote', 'remote.workspaceFiles']
+export const inject = ['slots', 'sessions', 'locale', 'remote', 'remote.workspaceFiles', 'layout']
 export type { StudyStageKey } from './locales.ts'
 export type { StudyStageViewInjected } from './StudyStageView.tsx'
 
@@ -44,4 +51,28 @@ export function apply(ctx: Context): void {
   ctx.slots.inject('conversation.input.left', () => ctx.slots.register({
     name: 'conversation.input.left', id: 'study-tutor-profile', locale: NS,
   }, TutorProfilePrompt))
+
+  const openConversationView = (view: string): void => {
+    ctx.layout.selectPanel('conversation' as MainPanelId)
+    window.setTimeout(() => { requestConversationViewSelection(view) }, 0)
+  }
+  const registerViewShortcut = (id: string, order: number, labelKey: 'shortcut.studyStage', icon: typeof StudyStagePanelIcon, view: string): void => {
+    const label = (): string => t(labelKey)
+    const onOpen = (): void => { openConversationView(view) }
+    ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
+      name: 'sidebar.panellist', id: id as MainPanelId, order, locale: NS, label,
+    }, icon))
+    ctx.slots.inject('main', () => ctx.slots.register({
+      name: 'main', key: id as MainPanelId, locale: NS,
+      inject: () => ({ label: label(), description: t('shortcut.description'), onOpen }),
+    }, ConversationViewShortcut))
+  }
+  registerViewShortcut('study-stage-launcher', 1, 'shortcut.studyStage', StudyStagePanelIcon, 'study-stage')
+  ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
+    name: 'sidebar.panellist', id: 'character-studio' as MainPanelId, order: 2, locale: NS,
+    label: () => t('shortcut.characters'),
+  }, CharacterStudioPanelIcon))
+  ctx.slots.inject('main', () => ctx.slots.register({
+    name: 'main', key: 'character-studio' as MainPanelId, locale: NS,
+  }, CharacterStudioPage))
 }
