@@ -294,6 +294,7 @@ function mount(
           renderSlot={renderSlot as never}
           bindDraftPersistence={write => wiring.bindDraftPersistence(write)}
           openView={(view, focus) => { store.actions.openView(view, focus) }}
+          selectView={view => { store.actions.setView(view) }}
         />
       )
     }
