@@ -77,7 +77,7 @@ export const zh = {
   'settings.enter.description': '智能体运行时 Enter 键和发送按钮的行为；Cmd/Ctrl+Enter 使用另一行为',
   'settings.enter.queue': '排队发送',
   'settings.enter.steer': '插话发送',
-  'hero.headline': '欢迎来到 hdemirbassstudyclub',
+  'hero.headline': '今天想学些什么？',
   'hero.preview': '预览版',
   'hero.chooseWorkspace': '选择工作区',
   'header.more': '更多操作',
@@ -502,7 +502,7 @@ export const en = {
   'settings.enter.description': 'What Enter and the Send button do while the agent is running; Cmd/Ctrl+Enter uses the other behavior',
   'settings.enter.queue': 'Queue',
   'settings.enter.steer': 'Steer',
-  'hero.headline': 'Welcome to hdemirbassstudyclub',
+  'hero.headline': 'What do you want to learn?',
   'hero.preview': 'Preview',
   'hero.chooseWorkspace': 'Choose workspace',
   'header.more': 'More actions',
@@ -861,7 +861,7 @@ export const tr: Record<ConversationKey, string> = {
   ...en,
   'placeholder.default': 'Bir soru sor veya çalışma oturumuna devam et',
   'placeholder.hero': 'Bir soru sor, bir konuyu keşfet ya da çalışmaya başla',
-  'hero.headline': 'hdemirbassstudyclub’a hoş geldin',
+  'hero.headline': 'Bugün ne öğrenmek istersin?',
 }
 
 /** Japanese copy, checked against the English keys. */

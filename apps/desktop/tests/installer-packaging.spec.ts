@@ -6,6 +6,13 @@ import { AppInfo, Packager } from 'app-builder-lib'
 import { expandMacro } from 'app-builder-lib/out/util/macroExpander.js'
 import { describe, expect, it, vi } from 'vitest'
 
+function expectPng(path: URL, width: number, height: number): void {
+  const bytes = readFileSync(path)
+  expect(bytes.subarray(0, 8)).toEqual(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+  expect(bytes.toString('ascii', 12, 16)).toBe('IHDR')
+  expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([width, height])
+}
+
 const { execute, write } = vi.hoisted(() => ({ execute: vi.fn(async () => undefined), write: vi.fn(async () => undefined) }))
 vi.mock('node:child_process', async (importOriginal) => {
   const original = await importOriginal<typeof import('node:child_process')>()
@@ -18,6 +25,17 @@ vi.mock('node:fs/promises', async importOriginal => ({
 }))
 
 describe('installer preparation preserves application dependencies', () => {
+  it('ships valid app, platform, and NSIS brand PNG sources', () => {
+    expectPng(new URL('../resources/icon.png', import.meta.url), 1024, 1024)
+    expectPng(new URL('../resources/icon-windows.png', import.meta.url), 1024, 1024)
+    expectPng(new URL('../resources/icon-macos.png', import.meta.url), 1024, 1024)
+    expectPng(new URL('../installer/assets/brand.png', import.meta.url), 600, 196)
+    expectPng(new URL('../installer/assets/brand-2x.png', import.meta.url), 1200, 392)
+    expectPng(new URL('../installer/assets/brand-dark.png', import.meta.url), 600, 196)
+    expectPng(new URL('../installer/assets/brand-dark-2x.png', import.meta.url), 1200, 392)
+    expectPng(new URL('../installer/assets/uninstaller-sidebar.png', import.meta.url), 164, 314)
+  })
+
   it.each(['win32', 'darwin'] as const)('rejects a missing production policy before signing on %s', async (platform) => {
     const { createElectronBuilderConfig } = await import('../scripts/electron-builder-config.mjs')
     expect(() => createElectronBuilderConfig({ DSH_DESKTOP_APP_ID: 'com.example.installer',

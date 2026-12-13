@@ -47,12 +47,12 @@ describe('official browser-brand plugin', () => {
     expect(inject).toEqual(['slots', 'theme'])
   })
 
-  it('keeps local sidebar branding and leaves the blank home unframed', async () => {
+  it('keeps the product wordmark in local builds and leaves the blank home unframed', async () => {
     vi.stubEnv('DSH_CLIENT_BUILD_PROFILE', 'local')
     const subject = await bench()
     await subject.ctx.plugin({ inject: [...inject], apply }).await()
-    expect(subject.slots.entries('sidebar.brand.mark')).toHaveLength(0)
-    expect(subject.slots.entries('sidebar.brand.name')).toHaveLength(0)
+    expect(subject.slots.entries('sidebar.brand.mark')).toHaveLength(1)
+    expect(subject.slots.entries('sidebar.brand.name')).toHaveLength(1)
     expect(subject.slots.entries('conversation.hero.frame')).toHaveLength(0)
   })
 
@@ -100,9 +100,11 @@ describe('official browser-brand plugin', () => {
     }
   })
 
-  it('renders the official name independently from both requested mark sizes', () => {
+  it('renders the one-line brand name and outlined STUDYCLUB badge beside the book mark', () => {
     const name = render(<OfficialBrandName />)
-    expect(name.container.querySelector('svg')?.getAttribute('viewBox')).toBe('26 0 156 24')
+    expect(name.getByText('hdemirbass')).toBeTruthy()
+    expect(name.getByText('STUDYCLUB')).toBeTruthy()
+    expect(name.container.querySelector('svg')).toBeNull()
     name.unmount()
 
     const mark = render(<OfficialBrandMark size={34} />)

@@ -10,18 +10,12 @@ import { parseMoodTags } from '../src/mood.ts'
 const root = fileURLToPath(new URL('..', import.meta.url))
 
 describe('character pack loader', () => {
-  it('loads 3–5 original personas with four mood slots each', () => {
-    expect(DEFAULT_CHARACTER_PACK.personas.length).toBeGreaterThanOrEqual(2)
-    expect(DEFAULT_CHARACTER_PACK.personas.length).toBeLessThanOrEqual(5)
-    for (const persona of DEFAULT_CHARACTER_PACK.personas) {
-      expect(persona.sprites).toEqual(expect.objectContaining({
-        happy: expect.any(String),
-        thinking: expect.any(String),
-        explaining: expect.any(String),
-        surprised: expect.any(String),
-      }))
-      expect(persona.fallbackSvg).toMatch(/\.svg$/u)
-    }
+  it('ships one neutral Study Guide with optional expression slots', () => {
+    expect(DEFAULT_CHARACTER_PACK.personas).toHaveLength(1)
+    expect(DEFAULT_CHARACTER_PACK.defaultSingle).toBe('study-guide')
+    expect(DEFAULT_CHARACTER_PACK.personas[0]?.name).toEqual({ en: 'Study Guide', tr: 'Çalışma Rehberi' })
+    expect(DEFAULT_CHARACTER_PACK.personas[0]?.sprites).toEqual({})
+    expect(DEFAULT_CHARACTER_PACK.personas[0]?.fallbackSvg).toMatch(/\.svg$/u)
   })
 
   it('rejects a malformed pack', () => {
@@ -30,10 +24,11 @@ describe('character pack loader', () => {
 
   it('uses the PNG slot when present and the SVG fallback when it is absent', () => {
     const persona = DEFAULT_CHARACTER_PACK.personas[0]!
-    const withPng = resolveCharacterSprite(persona, 'happy', {
+    const uploaded = { ...persona, sprites: { happy: 'portrait.jpg' } }
+    const withPng = resolveCharacterSprite(uploaded, 'happy', {
       [persona.id]: { happy: 'fallback.svg' },
     })
-    expect(withPng.url).toBe(persona.sprites.happy)
+    expect(withPng.url).toBe('portrait.jpg')
     expect(withPng.isFallback).toBe(false)
 
     const withoutPng = resolveCharacterSprite({ ...persona, sprites: {} }, 'happy', {

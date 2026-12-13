@@ -6,7 +6,7 @@ import type { SegmentedTab } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { ConvViewProps } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { InjectFace, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import {
-  DEFAULT_CHARACTER_PACK, resolveCharacterSprite,
+  resolveCharacterSprite,
   type CharacterPersona, type TutorMood,
 } from '../characters.ts'
 import { CHARACTER_FALLBACK_SPRITES } from './character-assets.ts'
@@ -14,6 +14,8 @@ import type { StudyStageKey } from './locales.ts'
 import { parseAssistantReplies, type EventStore, type LocaleStore } from './replies.ts'
 import { StudyTools, type StudyWorkspaceRemote } from './StudyTools.tsx'
 import css from './StudyStage.module.css'
+import { CharacterStudio } from './CharacterStudio.tsx'
+import { avatarFor, readCharacterLibrary, subscribeCharacterLibrary } from './character-store.ts'
 
 /** Business face injected by the client plugin for one Session. */
 export interface StudyStageViewInjected {
@@ -67,6 +69,8 @@ export function StudyStageView({ replies, locale, workspaceFiles, sessionId, inp
   & PropsLocale<'studyStage'>): ReactNode {
   const [mode, setMode] = useState<StudyMode>('single')
   const [focus, setFocus] = useState('')
+  const [studioOpen, setStudioOpen] = useState(false)
+  const library = useSyncExternalStore(subscribeCharacterLibrary, readCharacterLibrary, readCharacterLibrary)
   const [voiceState, setVoiceState] = useState<VoiceStageState | undefined>()
   useEffect(() => {
     const onVoiceState = (event: Event): void => {
@@ -88,11 +92,16 @@ export function StudyStageView({ replies, locale, workspaceFiles, sessionId, inp
   const localeSnapshot = useSyncExternalStore(subscribeLocale, getLocale)
   const language: ProductLanguage = localeSnapshot.active.toLowerCase().startsWith('tr') ? 'tr' : 'en'
 
-  const pack = DEFAULT_CHARACTER_PACK
-  const singlePersona = pack.personas.find(persona => persona.id === pack.defaultSingle) ?? pack.personas[0]!
-  const dualPersonas = pack.defaultDual
-    .map(id => pack.personas.find(persona => persona.id === id))
-    .filter((persona): persona is CharacterPersona => persona !== undefined)
+  const toPersona = (character: (typeof library.characters)[number]): CharacterPersona => ({
+    id: character.id,
+    name: { en: character.id === 'study-guide' && ['Study Guide', 'Çalışma Rehberi'].includes(character.name) ? 'Study Guide' : character.name, tr: character.id === 'study-guide' && ['Study Guide', 'Çalışma Rehberi'].includes(character.name) ? 'Çalışma Rehberi' : character.name },
+    role: { en: character.role || 'Socratic study tutor', tr: character.role || 'Sokratik çalışma rehberi' },
+    description: { en: character.bio, tr: character.bio },
+    accent: '#73809b', fallbackSvg: avatarFor(character), sprites: character.moods,
+  })
+  const selectedCharacter = library.characters.find(character => character.id === library.selectedId) ?? library.characters[0]!
+  const singlePersona = toPersona(selectedCharacter)
+  const dualPersonas = library.dualIds.map(id => library.characters.find(character => character.id === id) ?? selectedCharacter).map(toPersona)
   const stagePersonas = mode === 'dual' ? dualPersonas : [singlePersona]
   const latestReply = parsedReplies.at(-1)
   const mood: TutorMood = latestReply?.mood ?? 'happy'
@@ -108,8 +117,10 @@ export function StudyStageView({ replies, locale, workspaceFiles, sessionId, inp
 
   const onModeChange = useCallback((value: StudyMode): void => {
     setMode(value)
-    inputActions.setDraft(t(value === 'dual' ? 'dual.prompt' : 'single.prompt'))
-  }, [inputActions, t])
+    const profiles = value === 'dual' ? library.dualIds.map(id => library.characters.find(character => character.id === id) ?? selectedCharacter) : [selectedCharacter]
+    const guidance = profiles.map(character => `Tutor profile for ${character.name}: ${character.role}. ${character.personality}`.trim()).join('\n')
+    inputActions.setDraft(`${t(value === 'dual' ? 'dual.prompt' : 'single.prompt')}\n${guidance}\nKeep the tutoring Socratic: give a concise hint or question before a complete solution.`)
+  }, [inputActions, library, selectedCharacter, t])
 
   const onSpriteError = useCallback((event: SyntheticEvent<HTMLImageElement>, fallbackUrl: string): void => {
     const image = event.currentTarget
@@ -119,9 +130,10 @@ export function StudyStageView({ replies, locale, workspaceFiles, sessionId, inp
   }, [])
 
   const applyFocus = useCallback((): void => {
-    const prompt = `${t(mode === 'dual' ? 'dual.prompt' : 'single.prompt')} ${focus}`.trim()
-    inputActions.setDraft(prompt)
-  }, [focus, inputActions, mode, t])
+    const profiles = mode === 'dual' ? library.dualIds.map(id => library.characters.find(character => character.id === id) ?? selectedCharacter) : [selectedCharacter]
+    const guidance = profiles.map(character => `Tutor profile for ${character.name}: ${character.role}. ${character.personality}`.trim()).join('\n')
+    inputActions.setDraft(`${t(mode === 'dual' ? 'dual.prompt' : 'single.prompt')}\n${guidance}\n${focus}`.trim())
+  }, [focus, inputActions, library, mode, selectedCharacter, t])
 
   return (
     <section className={css.root} aria-label={t('stage.title')}>
@@ -131,7 +143,9 @@ export function StudyStageView({ replies, locale, workspaceFiles, sessionId, inp
             <strong className={css.title}>{t('stage.title')}</strong>
             <p className={css.text}>{t('stage.subtitle')}</p>
           </div>
-          <SegmentedTabs
+          <div className={css.headerActions}>
+            <Button size="sm" variant="outline" onClick={() => setStudioOpen(true)}>{t('character.manage')}</Button>
+            <SegmentedTabs
             className={css.modeTabs}
             items={modeItems}
             value={mode}
@@ -139,6 +153,7 @@ export function StudyStageView({ replies, locale, workspaceFiles, sessionId, inp
             label={t('mode.label')}
             size="sm"
           />
+          </div>
         </header>
         <div className={css.spriteRow} id={mode === 'dual' ? 'study-stage-dual-panel' : 'study-stage-single-panel'}>
           {stagePersonas.map((persona, index) => (
@@ -180,6 +195,7 @@ export function StudyStageView({ replies, locale, workspaceFiles, sessionId, inp
           <p>{t('details.body')}</p>
         </details>
       </aside>
+      <CharacterStudio open={studioOpen} onClose={() => setStudioOpen(false)} library={library} t={t} />
     </section>
   )
 }
