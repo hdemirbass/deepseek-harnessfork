@@ -91,6 +91,10 @@ export const en = {
   'character.tutorOne': 'Tutor A',
   'character.tutorTwo': 'Tutor B',
   'welcome.greeting': 'What do you want to learn?',
+  'shortcut.studyStage': 'Study Stage',
+  'shortcut.characters': 'Character Studio',
+  'shortcut.open': 'Open this view in the current session',
+  'shortcut.description': 'Open your tutor, whiteboard, graphing tools, and Reading Desk in the active conversation.',
 } as const
 
 export type StudyStageKey = keyof typeof en
@@ -185,6 +189,10 @@ export const zh: Record<StudyStageKey, string> = {
   'character.tutorOne': '导师 A',
   'character.tutorTwo': '导师 B',
   'welcome.greeting': '今天想学些什么？',
+  'shortcut.studyStage': '学习舞台',
+  'shortcut.characters': '角色工作室',
+  'shortcut.open': '在当前会话中打开此视图',
+  'shortcut.description': '在当前对话中打开导师、白板、函数图像和阅读桌。',
 }
 
 export const tr: Record<StudyStageKey, string> = {
@@ -277,6 +285,10 @@ export const tr: Record<StudyStageKey, string> = {
   'character.tutorOne': 'Rehber A',
   'character.tutorTwo': 'Rehber B',
   'welcome.greeting': 'Bugün ne öğrenmek istersin?',
+  'shortcut.studyStage': 'Çalışma Sahnesi',
+  'shortcut.characters': 'Karakter Stüdyosu',
+  'shortcut.open': 'Bu görünümü geçerli oturumda aç',
+  'shortcut.description': 'Etkin konuşmada rehberini, beyaz tahtayı, grafik araçlarını ve Okuma Masasını aç.'
 }
 
 declare module '@deepseek-ai/dsh-client-ui-slots/client' {

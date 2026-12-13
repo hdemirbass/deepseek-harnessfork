@@ -7,6 +7,9 @@
 .status { margin: 12px 0 0; font-size: 12px; line-height: 1.6; color: var(--dsw-alias-label-secondary); }
 .footer { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 12px; }
 .root { box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(280px, 0.65fr); gap: 16px; height: 100%; padding: 16px; overflow: auto; background: var(--dsw-alias-bg-base); }
+.shortcutPage { box-sizing: border-box; height: 100%; padding: 32px; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base); }
+.shortcutPage h1 { margin: 0; font-size: 22px; }
+.shortcutPage p { max-width: 640px; color: var(--dsw-alias-label-secondary); line-height: 1.6; }
 .column { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .headerActions { display: flex; align-items: center; gap: 8px; }
@@ -33,6 +36,8 @@
 .dualPicker label, .editor label, .moodUploads label { display: grid; gap: 5px; font-size: 12px; color: var(--dsw-alias-label-secondary); }
 .modalBackdrop { position: fixed; z-index: 1000; inset: 0; display: grid; place-items: center; padding: 24px; background: #10152288; }
 .studio { width: min(900px, 100%); max-height: min(760px, 90vh); overflow: auto; padding: 20px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--dsw-radius-xl, 20px); color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-1); box-shadow: 0 20px 70px #0003; }
+.studioPage { box-sizing: border-box; width: 100%; height: 100%; overflow: auto; padding: 24px; background: var(--dsw-alias-bg-base); }
+.studioPageCard { box-sizing: border-box; width: min(1100px, 100%); min-height: 100%; margin-inline: auto; padding: 20px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--dsw-radius-xl, 20px); color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-1); }
 .studioHeader { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
 .studioHeader strong { font-size: 18px; }
 .studioHeader p { margin: 5px 0 0; color: var(--dsw-alias-label-secondary); font-size: 13px; }

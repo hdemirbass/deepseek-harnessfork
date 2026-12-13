@@ -524,6 +524,8 @@ export interface ConversationSessionInjected {
   bindDraftPersistence: (write: (draft: DraftSnapshot) => void) => () => void
   /** Select and activate one View while addressing one Session entity focus to it; ignored unless that View accepts the focus kind. */
   openView: (view: string, focus: ConversationFocus) => void
+  /** Select a registered View in this Session without a focus request. */
+  selectView: (view: string) => void
 }
 
 /** One customizable View tab listed in the More menu. */

@@ -23,7 +23,7 @@ export function apply(ctx: Context): void {
   ctx.effect(() => ctx.locale.register(NS, { en, tr, zh }), 'voice-tutor: locale')
   ctx.effect(() => ctx.actionCards.register({ action: 'voice_tutor_call', locale: NS, Body: VoiceCallActionCard }), 'voice-tutor: action-card body')
   ctx.slots.inject('conversation.input.activity', () => ctx.slots.register({
-    name: 'conversation.input.activity', locale: NS,
+    name: 'conversation.input.activity', locale: NS, priority: -1,
     inject: (sessionId: SessionId): VoiceCallTriggerInjected => {
       const binding = ctx.sessions.binding(sessionId)
       if (binding === undefined) throw new Error(`voice-tutor: session "${sessionId}" is unavailable`)

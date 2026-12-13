@@ -4,6 +4,16 @@ import { createSnapshotStore, type ObservableSnapshot } from '@deepseek-ai/dsh-c
 /** Panel whose launcher always shows and never enters the customization list. */
 export const FIXED_PANEL_ID = 'plugins'
 
+/** Student-facing learning shortcuts stay visible beside Plugins by default. */
+export const DEFAULT_VISIBLE_PANEL_IDS: ReadonlySet<string> = new Set([
+  'study-stage-launcher', 'character-studio', 'exam-practice-launcher',
+])
+
+/** Whether a newly registered launcher belongs in Advanced until the learner pins it. */
+export function defaultsToAdvanced(id: string): boolean {
+  return id !== FIXED_PANEL_ID && !DEFAULT_VISIBLE_PANEL_IDS.has(id)
+}
+
 const NO_PANELS: readonly string[] = []
 
 /** Unpinned panel ids and their only mutation. */

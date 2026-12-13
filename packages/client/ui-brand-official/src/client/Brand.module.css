@@ -3,6 +3,7 @@
   align-items: center;
   gap: 6px;
   white-space: nowrap;
+  color: #ffffff;
   font-size: 16px;
   font-weight: 600;
   line-height: 24px;
@@ -14,10 +15,12 @@
   align-items: center;
   min-height: 19px;
   padding: 0 6px;
-  border: 1px solid currentColor;
+  border: 1px solid #ffffff;
   border-radius: 7px;
+  background: #ffffff;
+  color: #000000;
   font-size: 8px;
-  font-weight: 650;
+  font-weight: 750;
   line-height: 1;
   letter-spacing: 0.08em;
 }

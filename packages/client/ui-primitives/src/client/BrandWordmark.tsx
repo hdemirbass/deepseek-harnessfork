@@ -14,7 +14,7 @@ export const PRODUCT_WORDMARK = 'hdemirbass'
 export const PRODUCT_BADGE = 'STUDYCLUB'
 
 /**
- * Render the single-line product wordmark and its outlined badge.
+ * Render the single-line product wordmark and its high-contrast solid badge.
  * @param props.size - height in px (default 24; width follows the artwork).
  * @param props.className - extra class for layout placement.
  * @param props.includeMark - whether to include the leading study-book mark.
@@ -45,16 +45,16 @@ export function BrandWordmark({ size = 24, className, includeMark = true }: Bran
       >
         {PRODUCT_WORDMARK}
       </text>
-      <rect x={badgeX} y="5" width="62" height="14" rx="5" stroke="currentColor" />
+      <rect x={badgeX} y="5" width="62" height="14" rx="5" fill="#ffffff" />
       <text
         x={badgeX + 31}
         y="14.5"
         textAnchor="middle"
         fontSize="6.1"
-        fontWeight="650"
+        fontWeight="750"
         letterSpacing="0.35"
         fontFamily="system-ui, -apple-system, sans-serif"
-        fill="currentColor"
+        fill="#000000"
       >
         {PRODUCT_BADGE}
       </text>

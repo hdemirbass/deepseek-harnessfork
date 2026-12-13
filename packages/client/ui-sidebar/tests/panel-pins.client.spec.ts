@@ -1,12 +1,19 @@
 // @vitest-environment jsdom
 /** Sidebar launcher pins stay in memory per panel id and ignore the fixed Plugins panel. */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createPanelPins } from '../src/client/panel-pins.ts'
+import { createPanelPins, defaultsToAdvanced } from '../src/client/panel-pins.ts'
 
 const KEY = 'dsh.slot.manual-order.sidebar.panellist.v1'
 afterEach(() => { localStorage.clear(); vi.restoreAllMocks() })
 
 describe('sidebar panel pins', () => {
+  it('keeps built-in student learning shortcuts visible while other feature panels default to Advanced', () => {
+    expect(defaultsToAdvanced('plugins')).toBe(false)
+    expect(defaultsToAdvanced('study-stage-launcher')).toBe(false)
+    expect(defaultsToAdvanced('character-studio')).toBe(false)
+    expect(defaultsToAdvanced('exam-practice-launcher')).toBe(false)
+    expect(defaultsToAdvanced('schedules')).toBe(true)
+  })
   it('keeps unpinned panel ids in memory without restoring them in a new instance', () => {
     const pins = createPanelPins()
     const listener = vi.fn()

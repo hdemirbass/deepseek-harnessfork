@@ -1,3 +1,6 @@
+.shortcutPage { box-sizing: border-box; height: 100%; padding: 32px; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base); }
+.shortcutPage h1 { margin: 0; font-size: 22px; }
+.shortcutPage p { max-width: 640px; color: var(--dsw-alias-label-secondary); line-height: 1.6; }
 .root { display: grid; gap: 16px; min-height: 100%; padding: 20px; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base); }
 .header, .row, .metrics, .actions, .questionHeader, .choiceRow { display: flex; align-items: center; gap: 10px; }
 .header, .questionHeader { justify-content: space-between; }
