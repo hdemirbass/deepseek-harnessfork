@@ -35,7 +35,11 @@
     "@deepseek-ai/dsh-remote-config": "workspace:*",
     "@deepseek-ai/dsh-study-stage": "workspace:*",
     "@deepseek-ai/dsh-client-ui-study-stage": "workspace:*",
-    "@deepseek-ai/dsh-voice-tutor": "workspace:*"
+    "@deepseek-ai/dsh-voice-tutor": "workspace:*",
+    "@deepseek-ai/dsh-exam-engine": "workspace:*",
+    "@deepseek-ai/dsh-client-ui-exam-engine": "workspace:*",
+    "@deepseek-ai/dsh-action-cards": "workspace:*",
+    "@deepseek-ai/dsh-client-ui-action-cards": "workspace:*"
   },
   "devDependencies": {
     "ws": "^8.21.3",
