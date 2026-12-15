@@ -8,10 +8,11 @@ import { CharacterStudioPage } from '../src/client/StudyShortcuts.tsx'
 import { StudyStageView } from '../src/client/StudyStageView.tsx'
 import { TutorHeroAvatar } from '../src/client/TutorHeroAvatar.tsx'
 import { readCharacterLibrary, saveCharacterLibrary } from '../src/client/character-store.ts'
+import type {} from '../src/client/locales.ts'
 
 vi.mock('@deepseek-ai/dsh-client-ui-primitives/client', async () => {
   const React = await import('react')
-  const Button = ({ children, onClick, ..._rest }: { children?: ReactNode; onClick?: () => void }): ReactNode =>
+  const Button = ({ children, onClick }: { children?: ReactNode; onClick?: () => void }): ReactNode =>
     React.createElement('button', { type: 'button', onClick }, children)
   const Input = (props: Record<string, unknown>): ReactNode => React.createElement('input', props)
   const Pill = ({ children }: { children?: ReactNode }): ReactNode => React.createElement('span', null, children)
@@ -111,7 +112,7 @@ describe('Study Stage slot recovery', () => {
       sessionId: 'session-character-test',
       inputActions: { setDraft: () => {} },
       t,
-    } as never
+    } as Parameters<typeof StudyStageView>[0]
     await act(async () => {
       root!.render(createElement('div', null,
         createElement('section', { 'data-slot': 'main' }, createElement(CharacterStudioPage, { t })),
