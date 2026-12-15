@@ -17,9 +17,16 @@ import { StudyStageView, type StudyStageViewInjected } from './StudyStageView.ts
 import { CharacterSelector } from './CharacterSelector.tsx'
 import { TutorHeroAvatar } from './TutorHeroAvatar.tsx'
 import { TutorProfilePrompt } from './TutorProfilePrompt.tsx'
+import { withCharacterErrorBoundary } from './CharacterErrorBoundary.tsx'
 import {
   CharacterStudioPage, CharacterStudioPanelIcon, ConversationViewShortcut, StudyStagePanelIcon,
 } from './StudyShortcuts.tsx'
+
+const SafeStudyStageView = withCharacterErrorBoundary(StudyStageView)
+const SafeCharacterSelector = withCharacterErrorBoundary(CharacterSelector)
+const SafeTutorHeroAvatar = withCharacterErrorBoundary(TutorHeroAvatar)
+const SafeTutorProfilePrompt = withCharacterErrorBoundary(TutorProfilePrompt)
+const SafeCharacterStudioPage = withCharacterErrorBoundary(CharacterStudioPage)
 
 export const inject = ['slots', 'sessions', 'locale', 'remote', 'remote.workspaceFiles', 'layout']
 export type { StudyStageKey } from './locales.ts'
@@ -40,16 +47,16 @@ export function apply(ctx: Context): void {
       if (binding === undefined) throw new Error(`ui-study-stage: session "${sessionId}" is unavailable`)
       return { replies: binding.eventSource, locale: ctx.locale, workspaceFiles: ctx.remote.workspaceFiles }
     },
-  }, StudyStageView))
+  }, SafeStudyStageView))
   ctx.slots.inject('conversation.header.leading', () => ctx.slots.register({
     name: 'conversation.header.leading', locale: NS,
-  }, CharacterSelector))
+  }, SafeCharacterSelector))
   ctx.slots.inject('conversation.hero.brand.mark', () => ctx.slots.register({
     name: 'conversation.hero.brand.mark',
-  }, TutorHeroAvatar))
+  }, SafeTutorHeroAvatar))
   ctx.slots.inject('conversation.input.left', () => ctx.slots.register({
     name: 'conversation.input.left', id: 'study-tutor-profile', locale: NS,
-  }, TutorProfilePrompt))
+  }, SafeTutorProfilePrompt))
 
   const openConversationView = (view: string): void => {
     ctx.layout.selectPanel('conversation' as MainPanelId)
@@ -77,5 +84,5 @@ export function apply(ctx: Context): void {
   }, CharacterStudioPanelIcon))
   ctx.slots.inject('main', () => ctx.slots.register({
     name: 'main', key: 'character-studio' as MainPanelId, locale: NS,
-  }, CharacterStudioPage))
+  }, SafeCharacterStudioPage))
 }

@@ -4,12 +4,25 @@ import {
   DEFAULT_CHARACTER, readCharacterLibrary, saveCharacterLibrary, subscribeCharacterLibrary,
 } from '../src/client/character-store.ts'
 
-afterEach(() => { localStorage.clear() })
+afterEach(() => {
+  localStorage.clear()
+  window.dispatchEvent(new StorageEvent('storage', { key: 'characters/library.v1' }))
+})
 
 describe('offline character library', () => {
   it('starts with a neutral Study Guide and no placeholder personas', () => {
     expect(DEFAULT_CHARACTER.id).toBe('study-guide')
     expect(readCharacterLibrary()).toMatchObject({ selectedId: 'study-guide', characters: [DEFAULT_CHARACTER] })
+  })
+
+  it('returns one referentially stable snapshot until storage changes', () => {
+    const first = readCharacterLibrary()
+    expect(readCharacterLibrary()).toBe(first)
+    const custom = { ...DEFAULT_CHARACTER, id: 'character-cache', name: 'Cached guide' }
+    saveCharacterLibrary({ characters: [DEFAULT_CHARACTER, custom], selectedId: custom.id, dualIds: [custom.id, custom.id] })
+    const next = readCharacterLibrary()
+    expect(next).not.toBe(first)
+    expect(readCharacterLibrary()).toBe(next)
   })
 
   it('stores custom characters and the active Single/Dual choices under characters/', () => {

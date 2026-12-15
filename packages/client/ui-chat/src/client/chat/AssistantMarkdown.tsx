@@ -27,6 +27,13 @@ export function localPathMediaUrl(base: string, value: string): string | undefin
   return fileMediaUrl(base, path)
 }
 
+const MOOD_TAG = /\[mood:[a-z]+\]/giu
+
+/** Tutor control tags are model metadata, not user-visible conversation prose. */
+export function visibleAssistantText(text: string): string {
+  return text.replace(MOOD_TAG, '').replace(/^[ \t]+|[ \t]+$/gmu, '')
+}
+
 export interface AssistantMarkdownProps extends
   Pick<PropsRenderSlots<'conversation.chat.reasoning.body' | 'conversation.chat.message.images'>, 'renderSlot'>,
   Pick<ChatNodeOwnerProps, 'loadImage'> {
@@ -86,7 +93,7 @@ export const AssistantMarkdown = memo(function AssistantMarkdown({
         rendered.push(
           <MarkdownText
             key={i}
-            text={block.text}
+            text={visibleAssistantText(block.text)}
             streaming={streaming}
             labels={labels}
             fileMentions={mentions}

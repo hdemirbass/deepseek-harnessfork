@@ -6,7 +6,7 @@ import type { SegmentedTab } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { ConvViewProps } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { InjectFace, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import {
-  resolveCharacterSprite,
+  resolveCharacterSprite, TUTOR_MOODS,
   type CharacterPersona, type TutorMood,
 } from '../characters.ts'
 import { CHARACTER_FALLBACK_SPRITES } from './character-assets.ts'
@@ -15,7 +15,7 @@ import { parseAssistantReplies, type EventStore, type LocaleStore } from './repl
 import { StudyTools, type StudyWorkspaceRemote } from './StudyTools.tsx'
 import css from './StudyStage.module.css'
 import { CharacterStudio } from './CharacterStudio.tsx'
-import { avatarFor, readCharacterLibrary, subscribeCharacterLibrary } from './character-store.ts'
+import { avatarFor, readCharacterLibrary, subscribeCharacterLibrary, useCharacterImage } from './character-store.ts'
 
 /** Business face injected by the client plugin for one Session. */
 export interface StudyStageViewInjected {
@@ -25,7 +25,7 @@ export interface StudyStageViewInjected {
 }
 
 type StudyMode = 'single' | 'dual'
-type ProductLanguage = 'en' | 'tr'
+type ProductLanguage = 'en' | 'tr' | 'zh'
 interface VoiceStageState { readonly personaId: string; readonly mood: TutorMood; readonly speaking: boolean }
 type VoiceStageEvent = CustomEvent<VoiceStageState>
 export type StudyStageTranslate = PropsLocale<'studyStage'>['t']
@@ -40,16 +40,18 @@ function CharacterCard({ persona, mood, speaking, language, t, onSpriteError }: 
   readonly onSpriteError: (event: SyntheticEvent<HTMLImageElement>, fallbackUrl: string) => void
 }): ReactNode {
   const sprite = resolveCharacterSprite(persona, mood, CHARACTER_FALLBACK_SPRITES)
+  const image = useCharacterImage(sprite.url)
+  const fallbackImage = useCharacterImage(sprite.fallbackUrl)
   const moodKey = `mood.${mood}` as StudyStageKey
   return (
     <section className={css.card} data-persona={persona.id} data-mood={mood} data-speaking={speaking}>
       <div className={css.body}>
         <img
           className={css.sprite}
-          src={sprite.url}
+          src={image ?? fallbackImage}
           alt={persona.name[language]}
           data-fallback={sprite.isFallback ? 'true' : 'false'}
-          onError={event => onSpriteError(event, sprite.fallbackUrl)}
+          onError={event => { if (fallbackImage !== undefined) onSpriteError(event, fallbackImage) }}
         />
         <strong className={css.personaName}>{persona.name[language]}</strong>
         <p className={css.text}>{persona.description[language]}</p>
@@ -75,8 +77,8 @@ export function StudyStageView({ replies, locale, workspaceFiles, sessionId, inp
   useEffect(() => {
     const onVoiceState = (event: Event): void => {
       const detail = (event as VoiceStageEvent).detail
-      if (detail && typeof detail.personaId === 'string' && ['happy', 'thinking', 'explaining', 'surprised'].includes(detail.mood)
-        && typeof detail.speaking === 'boolean') setVoiceState(detail)
+      if (detail && typeof detail.personaId === 'string' && typeof detail.mood === 'string'
+        && TUTOR_MOODS.includes(detail.mood as TutorMood) && typeof detail.speaking === 'boolean') setVoiceState(detail)
     }
     document.addEventListener('dsh-study-stage:voice-state', onVoiceState)
     return () => document.removeEventListener('dsh-study-stage:voice-state', onVoiceState)
@@ -90,13 +92,18 @@ export function StudyStageView({ replies, locale, workspaceFiles, sessionId, inp
   const subscribeLocale = useCallback((listener: () => void) => locale.subscribe(listener), [locale])
   const getLocale = useCallback(() => locale.getSnapshot(), [locale])
   const localeSnapshot = useSyncExternalStore(subscribeLocale, getLocale)
-  const language: ProductLanguage = localeSnapshot.active.toLowerCase().startsWith('tr') ? 'tr' : 'en'
+  const activeLocale = localeSnapshot.active.toLowerCase()
+  const language: ProductLanguage = activeLocale.startsWith('tr') ? 'tr' : activeLocale.startsWith('zh') ? 'zh' : 'en'
 
   const toPersona = (character: (typeof library.characters)[number]): CharacterPersona => ({
     id: character.id,
-    name: { en: character.id === 'study-guide' && ['Study Guide', 'Çalışma Rehberi'].includes(character.name) ? 'Study Guide' : character.name, tr: character.id === 'study-guide' && ['Study Guide', 'Çalışma Rehberi'].includes(character.name) ? 'Çalışma Rehberi' : character.name },
-    role: { en: character.role || 'Socratic study tutor', tr: character.role || 'Sokratik çalışma rehberi' },
-    description: { en: character.bio, tr: character.bio },
+    name: {
+      en: character.id === 'study-guide' && ['Study Guide', 'Çalışma Rehberi'].includes(character.name) ? 'Study Guide' : character.name,
+      tr: character.id === 'study-guide' && ['Study Guide', 'Çalışma Rehberi'].includes(character.name) ? 'Çalışma Rehberi' : character.name,
+      zh: character.id === 'study-guide' && ['Study Guide', '学习伙伴'].includes(character.name) ? '学习伙伴' : character.name,
+    },
+    role: { en: character.role || 'Socratic study tutor', tr: character.role || 'Sokratik çalışma rehberi', zh: character.role || '苏格拉底式学习导师' },
+    description: { en: character.bio, tr: character.bio, zh: character.bio },
     accent: '#73809b', fallbackSvg: avatarFor(character), sprites: character.moods,
   })
   const selectedCharacter = library.characters.find(character => character.id === library.selectedId) ?? library.characters[0]!
@@ -104,7 +111,7 @@ export function StudyStageView({ replies, locale, workspaceFiles, sessionId, inp
   const dualPersonas = library.dualIds.map(id => library.characters.find(character => character.id === id) ?? selectedCharacter).map(toPersona)
   const stagePersonas = mode === 'dual' ? dualPersonas : [singlePersona]
   const latestReply = parsedReplies.at(-1)
-  const mood: TutorMood = latestReply?.mood ?? 'happy'
+  const mood: TutorMood = latestReply?.mood ?? 'neutral'
   const stageMood = (persona: CharacterPersona, index: number): TutorMood => {
     if (voiceState?.personaId === persona.id) return voiceState.mood
     return mode === 'dual' && index === 1 ? 'thinking' : mood

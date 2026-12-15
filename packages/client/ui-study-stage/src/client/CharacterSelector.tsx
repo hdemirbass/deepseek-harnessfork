@@ -2,7 +2,7 @@ import { useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
-import { avatarFor, readCharacterLibrary, saveCharacterLibrary, subscribeCharacterLibrary } from './character-store.ts'
+import { avatarFor, readCharacterLibrary, saveCharacterLibrary, subscribeCharacterLibrary, useCharacterImage } from './character-store.ts'
 import { CharacterStudio } from './CharacterStudio.tsx'
 import css from './StudyStage.module.css'
 
@@ -11,9 +11,10 @@ export function CharacterSelector({ t }: PropsLocale<'studyStage'>): ReactNode {
   const library = useSyncExternalStore(subscribeCharacterLibrary, readCharacterLibrary, readCharacterLibrary)
   const [studioOpen, setStudioOpen] = useState(false)
   const active = library.characters.find(character => character.id === library.selectedId) ?? library.characters[0]!
+  const avatar = useCharacterImage(avatarFor(active))
   return <>
     <div className={css.selector} aria-label={t('character.selector')}>
-      <img src={avatarFor(active)} alt="" className={css.selectorAvatar} />
+      <img src={avatar} alt="" className={css.selectorAvatar} />
       <div className={css.selectorDetails}><strong>{active.id === 'study-guide' && ['Study Guide', 'Çalışma Rehberi'].includes(active.name) ? t('character.defaultName') : active.name}</strong><span>{active.bio || active.role}</span></div>
       <label className={css.selectorSelect}><span className={css.visuallyHidden}>{t('character.selector')}</span>
         <select value={library.selectedId} onChange={event => saveCharacterLibrary({ ...library, selectedId: event.currentTarget.value })}>

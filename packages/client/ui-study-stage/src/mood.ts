@@ -1,5 +1,5 @@
 /** Lightweight assistant mood-tag parsing for character sprite switching. */
-import { isTutorMood as isMoodValue } from './mood-values.ts'
+import { normalizeTutorMood } from './mood-values.ts'
 
 const MOOD_TAG = /\[mood:([a-z]+)\]/gi
 
@@ -13,8 +13,8 @@ export interface ParsedAssistantReply {
 export function parseMoodTags(text: string): ParsedAssistantReply {
   let mood: import('./characters.ts').TutorMood | undefined
   const stripped = text.replace(MOOD_TAG, (_match, value: string) => {
-    const candidate = value.toLowerCase()
-    if (isMoodValue(candidate)) mood = candidate
+    const candidate = normalizeTutorMood(value)
+    if (candidate !== undefined) mood = candidate
     return ''
   })
   const visible = stripped
