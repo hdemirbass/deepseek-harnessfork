@@ -12,7 +12,7 @@ const moods: readonly TutorMood[] = TUTOR_MOODS
 function CharacterRow({ character, onEdit, onDelete, t }: {
   readonly character: TutorCharacter
   readonly onEdit: () => void
-  readonly onDelete?: () => void
+  readonly onDelete?: (() => void) | undefined
   readonly t: StudyStageTranslate
 }): ReactNode {
   const avatar = useCharacterImage(avatarFor(character))
@@ -26,7 +26,7 @@ function CharacterRow({ character, onEdit, onDelete, t }: {
 
 function MoodPhotoField({ mood, value, t, onClear, onUpload }: {
   readonly mood: TutorMood
-  readonly value?: string
+  readonly value?: string | undefined
   readonly t: StudyStageTranslate
   readonly onClear: () => void
   readonly onUpload: (event: ChangeEvent<HTMLInputElement>) => void

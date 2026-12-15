@@ -1,4 +1,4 @@
-import { Component } from 'react'
+import { Component, createElement } from 'react'
 import type { ReactNode } from 'react'
 import { en, tr, zh } from './locales.ts'
 
@@ -25,8 +25,8 @@ export class CharacterErrorBoundary extends Component<{ readonly children: React
 }
 
 /** Add a local fallback around a complete slot component, including its hooks. */
-export function withCharacterErrorBoundary<P>(View: (props: P) => ReactNode): (props: P) => ReactNode {
+export function withCharacterErrorBoundary<P extends object>(View: (props: P) => ReactNode): (props: P) => ReactNode {
   return function CharacterErrorGuard(props: P): ReactNode {
-    return <CharacterErrorBoundary><View {...props} /></CharacterErrorBoundary>
+    return <CharacterErrorBoundary>{createElement(View, props)}</CharacterErrorBoundary>
   }
 }

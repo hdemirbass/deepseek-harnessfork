@@ -124,7 +124,7 @@ function dataUrlBlob(value: string): Blob {
   const bytes = new Uint8Array(binary.length)
   for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index)
   if (bytes.byteLength > MAX_PHOTO_BYTES) throw new Error('A saved character photo is too large to migrate.')
-  return new Blob([bytes], { type })
+  return type === undefined ? new Blob([bytes]) : new Blob([bytes], { type })
 }
 
 function scheduleLegacyImageMigration(raw: string, parsed: unknown): void {
@@ -206,7 +206,7 @@ export function avatarFor(character: TutorCharacter, mood?: CharacterMood): stri
 function openDatabase(): Promise<IDBDatabase> {
   if (database !== undefined) return database
   if (typeof indexedDB === 'undefined') return Promise.reject(new Error('This device does not support local character photo storage.'))
-  database = new Promise((resolve, reject) => {
+  const opening: Promise<IDBDatabase> = new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open(DATABASE, 1)
     request.onupgradeneeded = () => {
       if (!request.result.objectStoreNames.contains(IMAGE_STORE)) request.result.createObjectStore(IMAGE_STORE)
@@ -215,7 +215,8 @@ function openDatabase(): Promise<IDBDatabase> {
     request.onerror = () => reject(request.error ?? new Error('Could not open local character photo storage.'))
     request.onblocked = () => reject(new Error('Close other DSH windows before updating character photo storage.'))
   }).catch(error => { database = undefined; throw error })
-  return database
+  database = opening
+  return opening
 }
 
 /** Persist one uploaded image Blob in IndexedDB and return a small metadata reference. */
