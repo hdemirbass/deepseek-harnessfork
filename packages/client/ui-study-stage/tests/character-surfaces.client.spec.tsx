@@ -2,6 +2,7 @@
 import { act, createElement } from 'react'
 import type { ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import type { GlobalStandardProps } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CharacterSelector } from '../src/client/CharacterSelector.tsx'
 import { CharacterStudioPage } from '../src/client/StudyShortcuts.tsx'
@@ -25,6 +26,7 @@ vi.mock('../src/client/StudyTools.tsx', async () => {
 })
 
 const t = (key: string): string => key
+const mockGlobalStandardProps = (): GlobalStandardProps => ({} as GlobalStandardProps)
 const defaultReplies = { entries: [] as readonly unknown[], revision: 0 }
 const eventStore = { getSnapshot: () => defaultReplies, subscribe: () => () => {} }
 const localeSnapshot = { active: 'en' }
@@ -115,7 +117,7 @@ describe('Study Stage slot recovery', () => {
     } as Parameters<typeof StudyStageView>[0]
     await act(async () => {
       root!.render(createElement('div', null,
-        createElement('section', { 'data-slot': 'main' }, createElement(CharacterStudioPage, { t })),
+        createElement('section', { 'data-slot': 'main' }, createElement(CharacterStudioPage, { ...mockGlobalStandardProps(), t })),
         createElement('section', { 'data-slot': 'conversation.view' }, createElement(StudyStageView, viewProps)),
         createElement('section', { 'data-slot': 'conversation.header.leading' }, createElement(CharacterSelector, { t })),
         createElement('section', { 'data-slot': 'conversation.hero.brand.mark' }, createElement(TutorHeroAvatar, { size: 28 })),
