@@ -21,7 +21,7 @@ describe('study stage assistant replies', () => {
       { type: 'transient', event: { type: 'assistant/delta' } },
     ])
     expect(replies).toEqual([
-      { id: '2', text: 'Think about the denominator.', mood: 'explaining' },
+      { id: '2', text: 'Think about the denominator.', mood: 'neutral' },
       { id: '3', text: 'Now check the edge case.', mood: 'surprised' },
     ])
   })

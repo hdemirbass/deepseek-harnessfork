@@ -17,9 +17,16 @@ import { StudyStageView, type StudyStageViewInjected } from './StudyStageView.ts
 import { CharacterSelector } from './CharacterSelector.tsx'
 import { TutorHeroAvatar } from './TutorHeroAvatar.tsx'
 import { TutorProfilePrompt } from './TutorProfilePrompt.tsx'
+import { withCharacterErrorBoundary } from './CharacterErrorBoundary.tsx'
 import {
   CharacterStudioPage, CharacterStudioPanelIcon, ConversationViewShortcut, StudyStagePanelIcon,
 } from './StudyShortcuts.tsx'
+
+const SafeStudyStageView = withCharacterErrorBoundary(StudyStageView)
+const SafeCharacterSelector = withCharacterErrorBoundary(CharacterSelector)
+const SafeTutorHeroAvatar = withCharacterErrorBoundary(TutorHeroAvatar)
+const SafeTutorProfilePrompt = withCharacterErrorBoundary(TutorProfilePrompt)
+const SafeCharacterStudioPage = withCharacterErrorBoundary(CharacterStudioPage)
 
 export const inject = ['slots', 'sessions', 'locale', 'remote', 'remote.workspaceFiles', 'layout']
 export type { StudyStageKey } from './locales.ts'
@@ -40,16 +47,16 @@ export function apply(ctx: Context): void {
       if (binding === undefined) throw new Error(`ui-study-stage: session "${sessionId}" is unavailable`)
       return { replies: binding.eventSource, locale: ctx.locale, workspaceFiles: ctx.remote.workspaceFiles }
     },
-  }, StudyStageView))
+  }, SafeStudyStageView))
   ctx.slots.inject('conversation.header.leading', () => ctx.slots.register({
     name: 'conversation.header.leading', locale: NS,
-  }, CharacterSelector))
+  }, SafeCharacterSelector))
   ctx.slots.inject('conversation.hero.brand.mark', () => ctx.slots.register({
     name: 'conversation.hero.brand.mark',
-  }, TutorHeroAvatar))
+  }, SafeTutorHeroAvatar))
   ctx.slots.inject('conversation.input.left', () => ctx.slots.register({
     name: 'conversation.input.left', id: 'study-tutor-profile', locale: NS,
-  }, TutorProfilePrompt))
+  }, SafeTutorProfilePrompt))
 
   const openConversationView = (view: string): void => {
     ctx.layout.selectPanel('conversation' as MainPanelId)
@@ -68,12 +75,14 @@ export function apply(ctx: Context): void {
       inject: () => ({ label: label(), description: t('shortcut.description'), onOpen }),
     }, ConversationViewShortcut))
   }
-  registerViewShortcut('study-stage-launcher', 1, 'shortcut.studyStage', StudyStagePanelIcon, 'study-stage')
+  // Sidebar orders are ascending; these three product actions must precede the
+  // fixed Plugins destination (order 0), immediately after New Session.
+  registerViewShortcut('study-stage-launcher', -3, 'shortcut.studyStage', StudyStagePanelIcon, 'study-stage')
   ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
-    name: 'sidebar.panellist', id: 'character-studio' as MainPanelId, order: 2, locale: NS,
+    name: 'sidebar.panellist', id: 'character-studio' as MainPanelId, order: -2, locale: NS,
     label: () => t('shortcut.characters'),
   }, CharacterStudioPanelIcon))
   ctx.slots.inject('main', () => ctx.slots.register({
     name: 'main', key: 'character-studio' as MainPanelId, locale: NS,
-  }, CharacterStudioPage))
+  }, SafeCharacterStudioPage))
 }

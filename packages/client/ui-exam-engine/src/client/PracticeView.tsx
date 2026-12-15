@@ -240,7 +240,7 @@ export function ExamPracticeView({ remote, sessionId, inputActions, t }: Props):
               const recorded = answers[questionIndex]
               return <Button key={option} variant={recorded?.choice === index ? 'primary' : 'outline'} className={css.option}
                 data-correct={recorded !== undefined && index === currentQuestion.answerIndex}
-                data-wrong={recorded?.choice === index && !recorded.correct}
+                data-wrong={recorded !== undefined && recorded.choice === index && !recorded.correct}
                 disabled={recorded !== undefined}
                 onClick={() => answerQuestion(index)}>{index + 1}. {option}</Button>
             })}

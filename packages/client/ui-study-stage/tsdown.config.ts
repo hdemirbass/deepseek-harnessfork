@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
-import type { UserConfig } from 'tsdown'
+import { Rolldown, type UserConfig } from 'tsdown'
 import { clientBundle } from '../tsdown.client.ts'
 
 const require = createRequire(import.meta.url)
@@ -31,6 +31,70 @@ function pdfAssets(): string {
   )])))
 }
 
+/**
+ * PDF.js ships Node branches in its generic browser build. Electron exposes a
+ * process shim in the renderer, and CommonJS conversion otherwise hoists the
+ * `module`/`url` built-ins from those dead branches into the client factory.
+ * The UI always supplies a browser Worker and browser byte adapter, so force
+ * PDF.js's own environment discriminator to browser-only before tree shaking.
+ */
+const pdfBrowserOnly: NonNullable<UserConfig['plugins']> = [{
+  name: 'dsh-study-pdf-browser-only',
+  transform(code, id) {
+    if (!id.includes('/pdfjs-dist/build/pdf.mjs')) return null
+    const nodeEnvironment = /const isNodeJS = typeof process === "object" && process \+ "" === "\[object process\]" && !process\.versions\.nw && !\(process\.versions\.electron && process\.type && process\.type !== "browser"\);/
+    const match = nodeEnvironment.exec(code)
+    if (match?.index === undefined) throw new Error(`Study Stage: PDF.js Node environment guard was not recognized in ${id}`)
+    const browserCode = new Rolldown.RolldownMagicString(code)
+    browserCode.overwrite(match.index, match.index + match[0].length, 'const isNodeJS = false;')
+    const map = JSON.parse(JSON.stringify(browserCode.generateMap({ hires: true })))
+    return { code: browserCode.toString(), map }
+  },
+}]
+
+/** fflate's generic root resolves its Node entry under Node-oriented export conditions. */
+const fflateBrowser: NonNullable<UserConfig['plugins']> = [{
+  name: 'dsh-study-fflate-browser-entry',
+  resolveId(source, importer) {
+    return source === 'fflate' && importer !== undefined
+      ? this.resolve('fflate/browser', importer, { skipSelf: true })
+      : null
+  },
+}]
+
+const nodeUrlStubId = '\0dsh-study-node-url-stub'
+const nodeUrlStubSource = `
+  export const URL = globalThis.URL;
+  export const URLSearchParams = globalThis.URLSearchParams;
+  export const pathToFileURL = () => { throw new Error('Node URL APIs are unavailable in the browser bundle') };
+  export const fileURLToPath = () => { throw new Error('Node URL APIs are unavailable in the browser bundle') };
+  export default { URL, URLSearchParams, pathToFileURL, fileURLToPath };
+`
+const nodeUrlRequireStub = `({ URL: globalThis.URL, URLSearchParams: globalThis.URLSearchParams, pathToFileURL: () => { throw new Error("Node URL APIs are unavailable in the browser bundle") }, fileURLToPath: () => { throw new Error("Node URL APIs are unavailable in the browser bundle") } })`
+const nodeUrlBrowserStub: NonNullable<UserConfig['plugins']> = [{
+  name: 'dsh-study-node-url-browser-stub',
+  resolveId(source) {
+    return source === 'url' || source === 'node:url' ? nodeUrlStubId : null
+  },
+  load(id) {
+    return id === nodeUrlStubId ? nodeUrlStubSource : null
+  },
+  renderChunk(code) {
+    // PDF.js uses process.getBuiltinModule('url') in a Node-only fallback; the
+    // browser resolver cannot see that computed builtin request, so replace its
+    // generated factory require with the same explicit, fail-closed shim.
+    const output = new Rolldown.RolldownMagicString(code)
+    const builtinRequire = /\brequire\((['"])(?:node:)?url\1\)/gu
+    let changed = false
+    for (const match of code.matchAll(builtinRequire)) {
+      if (match.index === undefined) continue
+      output.overwrite(match.index, match.index + match[0].length, nodeUrlRequireStub)
+      changed = true
+    }
+    return changed ? output : null
+  },
+}]
+
 /** Embed the exact matching worker source into the module, rather than resolving a runtime URL/CDN. */
 const pdfWorker: NonNullable<UserConfig['plugins']> = [{
   name: 'dsh-study-pdf-worker-source',
@@ -50,7 +114,7 @@ export default (options: Parameters<typeof bundle>[0]): UserConfig[] => bundle(o
       ...config.inputOptions,
       resolve: { ...config.inputOptions?.resolve, mainFields: ['browser', 'module', 'main'], aliasFields: [['browser']] },
     },
-    plugins: [config.plugins, pdfWorker],
+    plugins: [config.plugins, fflateBrowser, pdfBrowserOnly, nodeUrlBrowserStub, pdfWorker],
     define: { ...config.define, __DSH_STUDY_PDFJS_ASSETS__: pdfAssets() },
   } : config,
 )

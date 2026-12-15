@@ -49,8 +49,13 @@
 .characterRowText small { overflow: hidden; color: var(--dsw-alias-label-secondary); text-overflow: ellipsis; white-space: nowrap; }
 .editor textarea { width: 100%; resize: vertical; padding: 8px 10px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--dsw-radius-md); color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base); font: inherit; }
 .editor input[type='file'], .moodUploads input[type='file'] { max-width: 100%; font-size: 12px; }
-.moodUploads { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 10px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--dsw-radius-md); }
-.moodUploads strong { grid-column: 1 / -1; font-size: 13px; }
+.moodUploads { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; max-height: 340px; overflow: auto; padding: 10px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--dsw-radius-md); }
+.moodUploads legend { grid-column: 1 / -1; padding-inline: 4px; font-size: 13px; font-weight: 600; }
+.moodPhotoField { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; min-width: 0; padding: 7px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--dsw-radius-md); }
+.moodPhotoField label { min-width: 0; }
+.moodPhotoField input { max-width: 100%; font-size: 11px; }
+.moodPreview { grid-column: 1; width: 44px; height: 44px; object-fit: cover; border-radius: var(--dsw-radius-sm, 6px); }
+.moodPhotoField button { grid-column: 2; grid-row: 1 / span 2; }
 .studioNote { margin: 0; }
 .error { color: var(--dsw-alias-label-danger, #b42318); font-size: 13px; }
 .heroAvatar { display: block; object-fit: cover; border-radius: 50%; box-shadow: 0 0 0 4px var(--dsw-alias-bg-layer-1), 0 0 0 5px var(--dsw-alias-border-l1); }

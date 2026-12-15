@@ -109,6 +109,9 @@
       "path": "../../core/session-store"
     },
     {
+      "path": "../../study/exam-engine/tsconfig.host.json"
+    },
+    {
       "path": "../../typert/protocol"
     },
     {

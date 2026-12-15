@@ -15,7 +15,7 @@ import type { TypeScriptCompiler } from './typescript-compiler.ts'
 type CompilationMode = 'checked' | 'benchmark-emit'
 
 /** Identifier of one package-library build step. */
-export type LibraryStepId = 'host-src' | 'host-bundle' | 'host-typert' | 'desktop-bundle' | 'client-src' | 'client-bundle'
+export type LibraryStepId = 'host-src' | 'host-bundle' | 'host-typert' | 'desktop-bundle' | 'client-src' | 'client-bundle' | 'client-loader-smoke'
 
 /** One package-library build step as a shell-free child-process invocation. */
 export interface LibraryStep {
@@ -191,6 +191,7 @@ export function libraryBuildSteps(
     pnpmStep('desktop-bundle', 'Desktop bundle', ['--filter', '@deepseek-ai/dsh-desktop', 'run', 'bundle'], ['host-bundle']),
     compilerStep(root, compiler, 'client', mode, ['desktop-bundle']),
     pnpmStep('client-bundle', 'Client bundle', ['exec', 'tsdown', '--config-loader', 'native', '--env.DSH_BUILD_FACE', 'client'], ['client-src']),
+    pnpmStep('client-loader-smoke', 'Client bundle loader smoke test', ['exec', 'tsx', 'scripts/verify-client-bundle-loader.ts'], ['client-bundle']),
   ]
 }
 

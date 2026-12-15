@@ -13,7 +13,9 @@ describe('character pack loader', () => {
   it('ships one neutral Study Guide with optional expression slots', () => {
     expect(DEFAULT_CHARACTER_PACK.personas).toHaveLength(1)
     expect(DEFAULT_CHARACTER_PACK.defaultSingle).toBe('study-guide')
-    expect(DEFAULT_CHARACTER_PACK.personas[0]?.name).toEqual({ en: 'Study Guide', tr: 'Çalışma Rehberi' })
+    expect(DEFAULT_CHARACTER_PACK.personas[0]?.name).toEqual({ en: 'Study Guide', tr: 'Çalışma Rehberi', zh: '学习伙伴' })
+    expect(DEFAULT_CHARACTER_PACK.moods).toHaveLength(29)
+    expect(DEFAULT_CHARACTER_PACK.moods).toContain('disappointed')
     expect(DEFAULT_CHARACTER_PACK.personas[0]?.sprites).toEqual({})
     expect(DEFAULT_CHARACTER_PACK.personas[0]?.fallbackSvg).toMatch(/\.svg$/u)
   })
@@ -45,6 +47,11 @@ describe('assistant mood tags', () => {
     const parsed = parseMoodTags('[mood:happy] Start here. [mood:thinking] What would you try next?')
     expect(parsed.text).toBe('Start here. What would you try next?')
     expect(parsed.mood).toBe('thinking')
+  })
+
+  it('normalizes legacy spellings and maps explaining to neutral', () => {
+    expect(parseMoodTags('[mood:explaining] An explanation.').mood).toBe('neutral')
+    expect(parseMoodTags('[mood:embrassed] A typo from an older prompt.').mood).toBe('embarrassed')
   })
 
   it('ignores unknown moods while still stripping the tag', () => {

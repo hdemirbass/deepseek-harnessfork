@@ -58,6 +58,12 @@ function clientBuildValue(name: string): string | undefined {
 
 it('boots the built plugin graph and renders a fixture session end to end', async () => {
   mountAssembledApp()
+  const boot = Reflect.get(window, '__DSH_BOOT__') as { entries?: Array<{ id: string }> } | undefined
+  const entryIds = new Set(boot?.entries?.map(entry => entry.id))
+  for (const plugin of [
+    '@deepseek-ai/dsh-study-stage', '@deepseek-ai/dsh-client-ui-study-stage', '@deepseek-ai/dsh-voice-tutor',
+    '@deepseek-ai/dsh-exam-engine', '@deepseek-ai/dsh-client-ui-exam-engine',
+  ]) expect(entryIds.has(plugin)).toBe(true)
 
   // The sidebar renders from the boot graph: every inject layer activated.
   const tree = await screen.findByRole('tree', { name: 'Sessions' }, { timeout: 10_000 })
@@ -165,6 +171,11 @@ it('boots the built plugin graph and renders a fixture session end to end', asyn
   await waitFor(() => {
     expect(webSearchRow.querySelector('[data-web]')).not.toBeNull()
   }, { timeout: 10_000 })
+
+  // The Practice tab cannot register unless ui-exam-engine itself activated,
+  // including its injected remote.examEngine service; assembled-boot teardown
+  // also fails on any `web boot` warning, including pending fiber injections.
+  expect(await screen.findByRole('tab', { name: 'Practice' })).toBeTruthy()
 
   // Every bundle injected its plugin-owned style tag (the loader's CSS path).
   const styleOwners = [...document.head.querySelectorAll('style[data-plugin]')]

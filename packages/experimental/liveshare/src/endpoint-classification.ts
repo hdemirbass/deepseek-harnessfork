@@ -194,6 +194,11 @@ export const VIEWER_ENDPOINT_CLASSES = {
   'connectors/watchServers': 'owner-only', // owner custom MCP servers in the Connectors tab
   'officeKit/generation': 'owner-only', // owner document export
   'officeKit/render': 'owner-only', // owner document export
+  'examEngine/get': 'owner-only', // owner Workspace practice progress and exam packs
+  'examEngine/saveFlashcard': 'owner-only', // owner Workspace study deck
+  'examEngine/reviewFlashcard': 'owner-only', // owner Workspace study deck
+  'examEngine/saveExam': 'owner-only', // owner Workspace exam packs
+  'examEngine/recordAnswer': 'owner-only', // owner Workspace exam progress
   'speech/configure': 'owner-only', // owner voice input
   'readAloud/configure': 'owner-only', // owner preference
   'readAloud/follow': 'owner-only', // owner read-aloud; synthesis is billed to the owner

@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   CONNECTOR_BUNDLES, DESKTOP_HIDDEN_BUNDLES, EXPERIMENTAL_BUNDLES, HIDDEN_BUNDLES, MORE_BUNDLES, OFFICIAL_CONNECTOR_CATALOG,
-  OFFICIAL_ON_DEMAND_CATALOG, ON_DEMAND_BUNDLES, OPTIONAL_BUNDLES, PROFILE_TEMPLATES,
+  OFFICIAL_ON_DEMAND_CATALOG, ON_DEMAND_BUNDLES, OPTIONAL_BUNDLES, PROFILE_TEMPLATES, PROTECTED_PLUGINS,
 } from '../src/index.ts'
 
 describe('Official catalogs', () => {
@@ -37,6 +37,16 @@ describe('Optional Office bundle', () => {
     for (const template of Object.values(PROFILE_TEMPLATES)) {
       expect(template.bundles).not.toContain(office)
     }
+  })
+})
+
+describe('Desktop built-in study plugins', () => {
+  it('keeps bundled study tools and their UI/action-card support read-only in Plugins', () => {
+    for (const name of [
+      '@deepseek-ai/dsh-study-stage', '@deepseek-ai/dsh-client-ui-study-stage', '@deepseek-ai/dsh-voice-tutor',
+      '@deepseek-ai/dsh-exam-engine', '@deepseek-ai/dsh-client-ui-exam-engine',
+      '@deepseek-ai/dsh-action-cards', '@deepseek-ai/dsh-client-ui-action-cards',
+    ]) expect(PROTECTED_PLUGINS.has(name)).toBe(true)
   })
 })
 

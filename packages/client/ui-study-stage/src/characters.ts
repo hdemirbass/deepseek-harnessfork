@@ -1,14 +1,20 @@
 /** Modular character-pack loader for the native study stage. */
 import pack from './client/assets/characters/characters.json'
 
-/** Mood tags an assistant reply may carry; the stage strips them before display. */
-export const TUTOR_MOODS = ['happy', 'thinking', 'explaining', 'surprised'] as const
+/** Canonical expression set; `explaining` is a legacy tag alias for `neutral`. */
+export const TUTOR_MOODS = [
+  'neutral', 'happy', 'sad', 'surprised', 'thinking', 'angry', 'confused', 'embarrassed',
+  'amused', 'concerned', 'determined', 'disappointed', 'wry', 'reserved', 'smiling', 'gentle', 'joyful',
+  'pleased', 'teasing', 'stern', 'annoyed', 'pouting', 'exasperated', 'puzzled', 'serious',
+  'shy', 'flustered', 'alarmed', 'shocked',
+] as const
 export type TutorMood = typeof TUTOR_MOODS[number]
 
 /** Product-language text carried by a character pack. */
 export interface LocalizedText {
   readonly en: string
   readonly tr: string
+  readonly zh: string
 }
 
 /** One original placeholder tutor persona and its customizable sprite slots. */
@@ -49,7 +55,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function isLocalizedText(value: unknown): value is LocalizedText {
-  return isRecord(value) && typeof value.en === 'string' && typeof value.tr === 'string'
+  return isRecord(value) && typeof value.en === 'string' && typeof value.tr === 'string' && typeof value.zh === 'string'
 }
 
 function isTutorMood(value: unknown): value is TutorMood {
@@ -103,19 +109,19 @@ export function loadCharacterPack(source: unknown = pack): CharacterPack {
 /** The shipped pack; a deployment may replace it through the loader's source argument. */
 export const DEFAULT_CHARACTER_PACK = loadCharacterPack(pack)
 
-/** Resolve a persona's PNG slot, falling back to the imported SVG when absent. */
+/** Resolve a persona expression, falling back to its neutral/profile portrait. */
 export function resolveCharacterSprite(
   persona: CharacterPersona,
   mood: TutorMood,
   assets: SpriteAssets,
 ): ResolvedSprite {
-  const slot = persona.sprites[mood]
   const moodAssets = assets[persona.id]
-  const fallbackUrl = moodAssets?.[mood] ?? moodAssets?.happy ?? persona.fallbackSvg
+  const fallbackUrl = moodAssets?.neutral ?? moodAssets?.[mood] ?? persona.fallbackSvg
+  const url = persona.sprites[mood] ?? (mood === 'neutral' ? undefined : persona.sprites.neutral) ?? fallbackUrl
   return {
-    url: slot ?? fallbackUrl,
+    url,
     fallbackUrl,
-    isFallback: slot === undefined,
+    isFallback: persona.sprites[mood] === undefined,
     ...persona.live2d === undefined ? {} : { live2d: persona.live2d },
   }
 }

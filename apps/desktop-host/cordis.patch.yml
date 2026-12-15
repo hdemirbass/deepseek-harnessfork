@@ -2,26 +2,3 @@
     - id: remote-config
       name: '@deepseek-ai/dsh-remote-config'
       disabled: false
-
-# Desktop student profile: keep the Study Stage tools, its visible session tab,
-# and the voice-call overlay enabled even when other profiles customize defaults.
-- id: study-stage
-  disabled: false
-
-- id: ui-study-stage
-  disabled: false
-
-- id: voice-tutor
-  disabled: false
-
-- id: action-cards
-  disabled: false
-
-- id: client-ui-action-cards
-  disabled: false
-
-- id: exam-engine
-  disabled: false
-
-- id: ui-exam-engine
-  disabled: false
