@@ -62,6 +62,39 @@ const fflateBrowser: NonNullable<UserConfig['plugins']> = [{
   },
 }]
 
+const nodeUrlStubId = '\0dsh-study-node-url-stub'
+const nodeUrlStubSource = `
+  export const URL = globalThis.URL;
+  export const URLSearchParams = globalThis.URLSearchParams;
+  export const pathToFileURL = () => { throw new Error('Node URL APIs are unavailable in the browser bundle') };
+  export const fileURLToPath = () => { throw new Error('Node URL APIs are unavailable in the browser bundle') };
+  export default { URL, URLSearchParams, pathToFileURL, fileURLToPath };
+`
+const nodeUrlRequireStub = `({ URL: globalThis.URL, URLSearchParams: globalThis.URLSearchParams, pathToFileURL: () => { throw new Error("Node URL APIs are unavailable in the browser bundle") }, fileURLToPath: () => { throw new Error("Node URL APIs are unavailable in the browser bundle") } })`
+const nodeUrlBrowserStub: NonNullable<UserConfig['plugins']> = [{
+  name: 'dsh-study-node-url-browser-stub',
+  resolveId(source) {
+    return source === 'url' || source === 'node:url' ? nodeUrlStubId : null
+  },
+  load(id) {
+    return id === nodeUrlStubId ? nodeUrlStubSource : null
+  },
+  renderChunk(code) {
+    // PDF.js uses process.getBuiltinModule('url') in a Node-only fallback; the
+    // browser resolver cannot see that computed builtin request, so replace its
+    // generated factory require with the same explicit, fail-closed shim.
+    const output = new Rolldown.RolldownMagicString(code)
+    const builtinRequire = /\brequire\((['"])(?:node:)?url\1\)/gu
+    let changed = false
+    for (const match of code.matchAll(builtinRequire)) {
+      if (match.index === undefined) continue
+      output.overwrite(match.index, match.index + match[0].length, nodeUrlRequireStub)
+      changed = true
+    }
+    return changed ? output : null
+  },
+}]
+
 /** Embed the exact matching worker source into the module, rather than resolving a runtime URL/CDN. */
 const pdfWorker: NonNullable<UserConfig['plugins']> = [{
   name: 'dsh-study-pdf-worker-source',
@@ -81,7 +114,7 @@ export default (options: Parameters<typeof bundle>[0]): UserConfig[] => bundle(o
       ...config.inputOptions,
       resolve: { ...config.inputOptions?.resolve, mainFields: ['browser', 'module', 'main'], aliasFields: [['browser']] },
     },
-    plugins: [config.plugins, fflateBrowser, pdfBrowserOnly, pdfWorker],
+    plugins: [config.plugins, fflateBrowser, pdfBrowserOnly, nodeUrlBrowserStub, pdfWorker],
     define: { ...config.define, __DSH_STUDY_PDFJS_ASSETS__: pdfAssets() },
   } : config,
 )
