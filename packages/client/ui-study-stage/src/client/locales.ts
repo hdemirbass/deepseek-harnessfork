@@ -362,7 +362,7 @@ export const tr: Record<StudyStageKey, string> = {
   'character.clearPhoto': 'Fotoğrafı temizle',
   'character.save': 'Değişiklikleri kaydet',
   'character.saveError': 'Karakter verileri kaydedilemedi.',
-  'character.recovery': 'Karakter verileri görüntülenemedi. Kayıtlı karakter profilini onardıktan sonra bu görünümü yeniden yükleyin.'
+  'character.recovery': 'Karakter verileri görüntülenemedi. Kayıtlı karakter profilini onardıktan sonra bu görünümü yeniden yükleyin.',
   'character.tutorOne': 'Rehber A',
   'character.tutorTwo': 'Rehber B',
   'welcome.greeting': 'Bugün ne öğrenmek istersin?',
